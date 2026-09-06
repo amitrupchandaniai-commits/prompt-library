@@ -36,7 +36,9 @@ export function ImportForm() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Imported {state.imported} prompt{state.imported === 1 ? "" : "s"}
+              Imported {state.imported} new prompt{state.imported === 1 ? "" : "s"}
+              {state.updated > 0 &&
+                `, updated ${state.updated} existing prompt${state.updated === 1 ? "" : "s"}`}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -54,7 +56,7 @@ export function ImportForm() {
                 </ul>
               </div>
             )}
-            {state.imported > 0 && (
+            {(state.imported > 0 || state.updated > 0) && (
               <Button variant="outline" onClick={() => router.push("/prompts")}>
                 Go to library
               </Button>
