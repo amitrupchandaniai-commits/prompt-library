@@ -21,6 +21,7 @@ const KNOWN_ACTIONS = [
   "import.completed",
   "scout_candidate.approved",
   "scout_candidate.rejected",
+  "gallery.saved",
 ]
 
 describe("actionLabel", () => {

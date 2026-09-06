@@ -35,6 +35,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Explore", href: "/explore", icon: Compass },
   { label: "Prompt Library", href: "/prompts", icon: Library },
   { label: "Prompt Builder", href: "/prompt-builder", icon: Wand2 },
   { label: "Prompt Improver", href: "/prompt-improver", icon: Sparkles },
@@ -52,7 +53,6 @@ const NAV_ITEMS: NavItem[] = [
 ]
 
 const COMING_SOON_ITEMS: NavItem[] = [
-  { label: "Discover", href: "/discover", icon: Compass, comingSoon: true },
   { label: "Google Sheets", href: "/integrations/sheets", icon: Sheet, comingSoon: true },
   { label: "Google Drive", href: "/integrations/drive", icon: HardDrive, comingSoon: true },
 ]

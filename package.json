@@ -9,6 +9,8 @@
     "lint": "eslint",
     "seed": "node --env-file=.env.local scripts/seed.mjs",
     "backfill-embeddings": "node --env-file=.env.local scripts/backfill-embeddings.mjs",
+    "seed-gallery": "node --env-file=.env.local scripts/seed-gallery-prompts.mjs",
+    "import-gallery-xlsx": "node --env-file=.env.local scripts/import-gallery-from-xlsx.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -46,6 +48,7 @@
     "eslint-config-next": "16.3.4",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "xlsx": "^0.18.5"
   }
 }

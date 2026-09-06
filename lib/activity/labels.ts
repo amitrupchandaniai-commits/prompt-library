@@ -18,6 +18,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "import.completed": "Imported prompts",
   "scout_candidate.approved": "Approved a Prompt Scout candidate",
   "scout_candidate.rejected": "Rejected a Prompt Scout candidate",
+  "gallery.saved": "Saved a prompt from the gallery",
 }
 
 export function actionLabel(action: string): string {

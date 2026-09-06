@@ -205,6 +205,62 @@ export type Database = {
           },
         ]
       }
+      gallery_prompts: {
+        Row: {
+          category_id: string
+          created_at: string
+          description: string | null
+          difficulty: string | null
+          example_input: string | null
+          example_output: string | null
+          id: string
+          instructions: string | null
+          notes: string | null
+          prompt_text: string
+          tags: string[]
+          title: string
+          use_case: string | null
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          description?: string | null
+          difficulty?: string | null
+          example_input?: string | null
+          example_output?: string | null
+          id?: string
+          instructions?: string | null
+          notes?: string | null
+          prompt_text: string
+          tags?: string[]
+          title: string
+          use_case?: string | null
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          description?: string | null
+          difficulty?: string | null
+          example_input?: string | null
+          example_output?: string | null
+          id?: string
+          instructions?: string | null
+          notes?: string | null
+          prompt_text?: string
+          tags?: string[]
+          title?: string
+          use_case?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gallery_prompts_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       google_integrations: {
         Row: {
           access_token_encrypted: string
@@ -399,6 +455,7 @@ export type Database = {
           example_input: string | null
           example_output: string | null
           favorite_count: number
+          gallery_prompt_id: string | null
           google_drive_file_id: string | null
           google_sheet_row_id: string | null
           id: string
@@ -452,6 +509,7 @@ export type Database = {
           example_input?: string | null
           example_output?: string | null
           favorite_count?: number
+          gallery_prompt_id?: string | null
           google_drive_file_id?: string | null
           google_sheet_row_id?: string | null
           id?: string
@@ -505,6 +563,7 @@ export type Database = {
           example_input?: string | null
           example_output?: string | null
           favorite_count?: number
+          gallery_prompt_id?: string | null
           google_drive_file_id?: string | null
           google_sheet_row_id?: string | null
           id?: string
@@ -552,6 +611,13 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompts_gallery_prompt_id_fkey"
+            columns: ["gallery_prompt_id"]
+            isOneToOne: false
+            referencedRelation: "gallery_prompts"
             referencedColumns: ["id"]
           },
         ]
