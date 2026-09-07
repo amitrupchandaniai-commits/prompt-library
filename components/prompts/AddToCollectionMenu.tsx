@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -30,36 +31,38 @@ export function AddToCollectionMenu({
         Add to collection
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuLabel>Collections</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {collections.length === 0 && (
-          <p className="px-2 py-1.5 text-sm text-muted-foreground">
-            No collections yet — create one first.
-          </p>
-        )}
-        {collections.map((collection) => {
-          const isIn = collection.promptIds.includes(promptId)
-          return (
-            <DropdownMenuCheckboxItem
-              key={collection.id}
-              checked={isIn}
-              onCheckedChange={(checked) => {
-                startTransition(async () => {
-                  if (checked) {
-                    await addPromptToCollection(collection.id, promptId)
-                  } else {
-                    await removePromptFromCollection(collection.id, promptId)
-                  }
-                  toast.success(
-                    checked ? `Added to ${collection.name}` : `Removed from ${collection.name}`
-                  )
-                })
-              }}
-            >
-              {collection.name}
-            </DropdownMenuCheckboxItem>
-          )
-        })}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Collections</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {collections.length === 0 && (
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">
+              No collections yet — create one first.
+            </p>
+          )}
+          {collections.map((collection) => {
+            const isIn = collection.promptIds.includes(promptId)
+            return (
+              <DropdownMenuCheckboxItem
+                key={collection.id}
+                checked={isIn}
+                onCheckedChange={(checked) => {
+                  startTransition(async () => {
+                    if (checked) {
+                      await addPromptToCollection(collection.id, promptId)
+                    } else {
+                      await removePromptFromCollection(collection.id, promptId)
+                    }
+                    toast.success(
+                      checked ? `Added to ${collection.name}` : `Removed from ${collection.name}`
+                    )
+                  })
+                }}
+              >
+                {collection.name}
+              </DropdownMenuCheckboxItem>
+            )
+          })}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )

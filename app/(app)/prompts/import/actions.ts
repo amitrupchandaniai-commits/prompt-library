@@ -178,6 +178,11 @@ export async function importPrompts(_prevState: ImportState, formData: FormData)
         created_by: user.id,
       })
 
+      await embedPrompt(
+        promptId,
+        embeddableContent({ title: data.title, description: data.description, promptText: data.promptText })
+      )
+
       imported += 1
     }
 

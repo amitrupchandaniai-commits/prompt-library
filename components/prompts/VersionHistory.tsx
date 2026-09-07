@@ -29,6 +29,19 @@ type Version = {
   created_at: string
 }
 
+// Explicit locale + timeZone — this is a client component, so it renders once
+// on the server (SSR) and once on the client (hydration); toLocaleString()
+// with no arguments defers to each environment's own default locale/timezone,
+// which differ in practice (server vs. browser) and produce different text,
+// crashing hydration with a "text content did not match" error.
+function formatVersionDate(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  })
+}
+
 const CHANGE_SOURCE_LABELS: Record<string, string> = {
   original: "Original",
   user_edit: "Edited",
@@ -81,7 +94,7 @@ export function VersionHistory({
               {CHANGE_SOURCE_LABELS[v.change_source] ?? v.change_source}
             </Badge>
             <span className="truncate text-xs text-muted-foreground">
-              {new Date(v.created_at).toLocaleString()}
+              {formatVersionDate(v.created_at)}
             </span>
           </div>
           <div className="flex shrink-0 gap-1">
