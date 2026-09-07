@@ -12,6 +12,7 @@ const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
     "Google didn't grant a refresh token, so the weekly sync couldn't be set up. Try disconnecting any prior access at myaccount.google.com/permissions and reconnecting.",
   storage_failed: "Google connected, but we couldn't save the connection. Please try again.",
   exchange_failed: "Could not complete the Google connection. Please try again.",
+  connect_failed: "Could not start the Google connection. Please try again.",
 }
 
 export default async function SettingsPage({
