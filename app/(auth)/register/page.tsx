@@ -1,7 +1,8 @@
 "use client"
 
-import { useActionState } from "react"
+import { Suspense, useActionState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { signUp, type AuthFormState } from "../actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,7 +20,16 @@ import {
 const initialState: AuthFormState = undefined
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterCard />
+    </Suspense>
+  )
+}
+
+function RegisterCard() {
   const [state, action, pending] = useActionState(signUp, initialState)
+  const next = useSearchParams().get("next")
 
   return (
     <Card>
@@ -37,6 +47,7 @@ export default function RegisterPage() {
         </div>
 
         <form action={action} className="space-y-4">
+          {next && <input type="hidden" name="next" value={next} />}
           <div className="space-y-2">
             <Label htmlFor="displayName">Name</Label>
             <Input id="displayName" name="displayName" autoComplete="name" required />
@@ -72,6 +83,7 @@ export default function RegisterPage() {
           </div>
 
           {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
+          {state?.success && <p className="text-sm text-emerald-600">{state.success}</p>}
 
           <Button type="submit" className="w-full" disabled={pending}>
             {pending ? "Please wait…" : "Sign up"}

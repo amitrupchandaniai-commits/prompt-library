@@ -16,6 +16,20 @@ export type AuthFormState = {
   success?: string
 } | undefined
 
+/**
+ * Only ever redirect to a same-origin relative path after sign-in — `next`
+ * comes from a query string (an untrusted client-controlled value), so
+ * anything else (an absolute URL, or a protocol-relative "//evil.com") would
+ * be an open-redirect vector. Falls back to /dashboard for anything unsafe
+ * or absent.
+ */
+function safeRedirect(next: FormDataEntryValue | null): string {
+  if (typeof next === "string" && next.startsWith("/") && !next.startsWith("//")) {
+    return next
+  }
+  return "/dashboard"
+}
+
 export async function signUp(
   _prevState: AuthFormState,
   formData: FormData
@@ -31,7 +45,7 @@ export async function signUp(
   }
 
   const supabase = await createClient()
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: { data: { display_name: parsed.data.displayName } },
@@ -41,7 +55,28 @@ export async function signUp(
     return { error: error.message }
   }
 
-  redirect("/dashboard")
+  // Supabase's anti-enumeration behavior: signing up with an email that
+  // already has a confirmed account returns no error and no session —
+  // `identities` comes back empty as the only signal it didn't actually
+  // create anything. Redirecting anyway used to send the user to a
+  // protected route with no real session, where the middleware immediately
+  // bounced them back to /login — looking, from their side, exactly like
+  // "I signed up and it won't let me log in."
+  if (data.user && data.user.identities?.length === 0) {
+    return {
+      error:
+        "An account with this email already exists. Try signing in, or use \"Forgot password?\" if you don't remember your password.",
+    }
+  }
+
+  // This project requires email confirmation, so a genuinely new signup has
+  // no session yet either — same trap as above. Tell the user to confirm
+  // instead of redirecting them into a session-gated page they can't reach.
+  if (!data.session) {
+    return { success: "Check your email to confirm your account, then sign in." }
+  }
+
+  redirect(safeRedirect(formData.get("next")))
 }
 
 export async function signIn(
@@ -71,7 +106,7 @@ export async function signIn(
     }
   }
 
-  redirect("/dashboard")
+  redirect(safeRedirect(formData.get("next")))
 }
 
 export async function signInWithMagicLink(

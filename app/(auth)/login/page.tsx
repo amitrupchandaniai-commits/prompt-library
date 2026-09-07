@@ -1,7 +1,8 @@
 "use client"
 
-import { useActionState, useState } from "react"
+import { Suspense, useActionState, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { signIn, signInWithMagicLink, type AuthFormState } from "../actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,11 +20,20 @@ import {
 const initialState: AuthFormState = undefined
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginCard />
+    </Suspense>
+  )
+}
+
+function LoginCard() {
   const [mode, setMode] = useState<"password" | "magic-link">("password")
   const [state, action, pending] = useActionState(
     mode === "password" ? signIn : signInWithMagicLink,
     initialState
   )
+  const next = useSearchParams().get("next")
 
   return (
     <Card>
@@ -41,6 +51,7 @@ export default function LoginPage() {
         </div>
 
         <form action={action} className="space-y-4">
+          {next && <input type="hidden" name="next" value={next} />}
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" name="email" type="email" autoComplete="email" required />

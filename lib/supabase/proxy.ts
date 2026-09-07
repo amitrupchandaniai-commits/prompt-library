@@ -34,19 +34,26 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { pathname } = request.nextUrl
+  const { pathname, search } = request.nextUrl
   const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname.startsWith(route))
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()
     url.pathname = "/login"
-    url.searchParams.set("next", pathname)
+    // Clear the original query string before setting `next` — otherwise
+    // request.nextUrl.clone() carries it over onto /login unchanged (e.g.
+    // ?tab=versions would leak straight onto the login URL) while `next`
+    // itself lost it. `next` gets the full original path + query instead,
+    // so the post-login redirect actually lands back where the user was.
+    url.search = ""
+    url.searchParams.set("next", pathname + search)
     return NextResponse.redirect(url)
   }
 
   if (user && (pathname === "/login" || pathname === "/register")) {
     const url = request.nextUrl.clone()
     url.pathname = "/dashboard"
+    url.search = ""
     return NextResponse.redirect(url)
   }
 
