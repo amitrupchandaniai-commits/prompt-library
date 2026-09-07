@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
+import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
 import { slugify } from "@/lib/slugify"
 import { detectVariables } from "@/lib/variables"
 import { embedPrompt, embeddableContent } from "@/lib/ai/embed-prompt"
@@ -54,6 +55,10 @@ export async function improvePrompt(
 
   const provider = getAIProvider("anthropic")
   const supabase = await createClient()
+
+  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+    return { error: DAILY_CAP_MESSAGE }
+  }
 
   try {
     const result = await provider.generateStructured({

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server"
 import { runPromptScout, DEFAULT_SCOUT_CONFIG } from "@/lib/scout/pipeline"
 import { publishCandidate } from "@/lib/scout/publish-candidate"
 import { logAuditEvent } from "@/lib/audit"
+import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
 import { syncCandidateToSheets } from "@/lib/google/sync"
 import { syncReviewColumnsFromSheets } from "@/lib/google/reverse-sync"
 
@@ -16,6 +17,11 @@ import { syncReviewColumnsFromSheets } from "@/lib/google/reverse-sync"
 export async function startScoutRun(): Promise<{ runId: string }> {
   const user = await requireSession()
   const supabase = await createClient()
+
+  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+    throw new Error(DAILY_CAP_MESSAGE)
+  }
+
   const result = await runPromptScout(supabase, user.id, DEFAULT_SCOUT_CONFIG)
 
   await logAuditEvent({

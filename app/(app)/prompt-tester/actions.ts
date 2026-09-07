@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
+import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
 import { TesterInputSchema, type TesterModelSelection } from "@/lib/validations/prompt-tester"
 
 const MAX_TOKENS = 2048
@@ -29,6 +30,10 @@ export async function runPromptTest(
   if (selections.length === 0) throw new Error("Select at least one model to test")
 
   const supabase = await createClient()
+
+  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+    throw new Error(DAILY_CAP_MESSAGE)
+  }
 
   const outcomes = await Promise.allSettled(
     selections.map(async (selection) => {
