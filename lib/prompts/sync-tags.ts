@@ -3,6 +3,11 @@ import { createClient } from "@/lib/supabase/server"
 /**
  * Best-effort: a tag failure should never take down prompt creation/editing,
  * since the prompt itself has already been saved by the time this runs.
+ *
+ * Batched rather than one query per tag name: a single select of the user's
+ * existing tags (typically a few dozen at most) plus one batch insert for
+ * whatever's missing, instead of a round trip per name — this runs once per
+ * imported row on the bulk-import path, where the per-name version added up fast.
  */
 export async function syncTags(userId: string, promptId: string, tagNames: string[]) {
   const supabase = await createClient()
@@ -10,32 +15,43 @@ export async function syncTags(userId: string, promptId: string, tagNames: strin
   try {
     await supabase.from("prompt_tags").delete().eq("prompt_id", promptId)
 
-    if (tagNames.length === 0) return
+    // De-dupe case-insensitively up front — two case variants of the same name
+    // would otherwise both land in `missingNames` and collide on insert.
+    const dedupedNames = [...new Map(tagNames.map((name) => [name.toLowerCase(), name])).values()]
+    if (dedupedNames.length === 0) return
 
+    const { data: userTags, error: tagsError } = await supabase
+      .from("tags")
+      .select("id, name")
+      .eq("user_id", userId)
+    if (tagsError) {
+      console.error("syncTags: failed to load existing tags", tagsError)
+      return
+    }
+
+    const existingIdByLowerName = new Map((userTags ?? []).map((t) => [t.name.toLowerCase(), t.id]))
     const tagIds: string[] = []
-    for (const name of tagNames) {
-      const { data: existing } = await supabase
-        .from("tags")
-        .select("id")
-        .eq("user_id", userId)
-        .ilike("name", name)
-        .maybeSingle()
+    const missingNames: string[] = []
 
-      if (existing) {
-        tagIds.push(existing.id)
-        continue
+    for (const name of dedupedNames) {
+      const existingId = existingIdByLowerName.get(name.toLowerCase())
+      if (existingId) {
+        tagIds.push(existingId)
+      } else {
+        missingNames.push(name)
       }
+    }
 
-      const { data: created, error } = await supabase
+    if (missingNames.length > 0) {
+      const { data: created, error: createError } = await supabase
         .from("tags")
-        .insert({ user_id: userId, name })
+        .insert(missingNames.map((name) => ({ user_id: userId, name })))
         .select("id")
-        .single()
-      if (error || !created) {
-        console.error("syncTags: failed to create tag", name, error)
-        continue
+      if (createError) {
+        console.error("syncTags: failed to create tags", missingNames, createError)
+      } else {
+        tagIds.push(...(created ?? []).map((t) => t.id))
       }
-      tagIds.push(created.id)
     }
 
     if (tagIds.length === 0) return

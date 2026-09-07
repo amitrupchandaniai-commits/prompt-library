@@ -4,13 +4,23 @@ import { createClient } from "@/lib/supabase/server"
 const GALLERY_SELECT =
   "id, title, description, prompt_text, tags, use_case, difficulty, category_id, categories(name, slug)"
 
-export async function listGalleryPrompts(opts: { categoryId?: string; q?: string }) {
+export const GALLERY_PAGE_SIZE = 24
+
+export async function listGalleryPrompts(opts: {
+  categoryId?: string
+  q?: string
+  page?: number
+}) {
   const supabase = await createClient()
+  const page = Math.max(1, opts.page ?? 1)
+  const from = (page - 1) * GALLERY_PAGE_SIZE
+  const to = from + GALLERY_PAGE_SIZE - 1
 
   let query = supabase
     .from("gallery_prompts")
-    .select(GALLERY_SELECT)
+    .select(GALLERY_SELECT, { count: "exact" })
     .order("created_at", { ascending: false })
+    .range(from, to)
 
   if (opts.categoryId) {
     query = query.eq("category_id", opts.categoryId)
@@ -21,9 +31,9 @@ export async function listGalleryPrompts(opts: { categoryId?: string; q?: string
     query = query.or(`title.ilike.%${term}%,prompt_text.ilike.%${term}%`)
   }
 
-  const { data, error } = await query
+  const { data, error, count } = await query
   if (error) throw error
-  return data ?? []
+  return { prompts: data ?? [], count: count ?? 0 }
 }
 
 export async function getGalleryPromptDetail(id: string) {

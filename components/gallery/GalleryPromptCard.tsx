@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { listGalleryPrompts } from "@/lib/queries/gallery"
 
-type GalleryPrompt = Awaited<ReturnType<typeof listGalleryPrompts>>[number]
+type GalleryPrompt = Awaited<ReturnType<typeof listGalleryPrompts>>["prompts"][number]
 
 export function GalleryPromptCard({
   prompt,
