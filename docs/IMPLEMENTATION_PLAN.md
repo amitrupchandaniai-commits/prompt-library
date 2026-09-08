@@ -81,6 +81,18 @@ Prompt Gallery (`/explore`, nav label "Explore") — not in the original Phase 6
 **Scope**: Security review pass (`/security-review`), performance pass (query plans, caching, pagination audit), Playwright e2e suite covering the golden paths across all phases, full error-handling audit, final production deployment checklist.
 **Exit**: Spec §75 "Definition of Done" checklist fully satisfied.
 
+**Built**: A research pass across security, performance, and testing/error-handling surfaced a concrete punch list rather than vague concerns — worked through all of it rather than re-architecting anything already sound.
+
+Security — fixed a real bug found while investigating a user unable to sign in: `NEXT_PUBLIC_SITE_URL` was never set in Vercel production, so every magic-link/password-reset email's redirect fell back to a relative, unreachable URL (fixed: env var set + redeployed). Also fixed `signUp()` redirecting unconditionally even when Supabase's anti-enumeration behavior returns no session (a repeat signup on an existing email looked identical to a real signup, then silently dead-ended at the login redirect); fixed the middleware's redirect-to-login leaking the original query string onto `/login` while `next` itself went unused — `next` now actually round-trips the user back to where they were, validated same-origin-only against open redirects. Added a per-user daily AI-cost soft cap (`lib/ai/rate-limit.ts`, reusing `ai_usage_log`) across the four AI-calling actions — the one item `docs/SECURITY.md` had marked deferred. Ran the built-in `security-review` skill as a final pass: no high-confidence findings.
+
+Performance — `/explore` was fetching all 540+ gallery rows unbounded on every load; added pagination. `syncTags` did one query per tag name; batched to one select + one insert, mattering most on the bulk-import path. Added three composite indexes backing the library list, activity feed, and cost dashboard's actual query shapes.
+
+Error handling — no `error.tsx`/`not-found.tsx` existed anywhere; added root, `(app)`-shell, and global boundaries plus a 404 page. Wrapped the two route handlers with no try/catch (`/api/export`, `/api/google/connect`) — same bug class as the PDF export crash fixed in Phase 6. Left the existing Server Action throw-vs-`{error}` split as-is (a real inconsistency, but not a bug — throwing actions are already caught client-side wherever wired up, and the new boundaries are the safety net for the rest).
+
+Playwright e2e suite (`e2e/`, 8 curated tests, not exhaustive) — building it caught three real, already-shipping production bugs, fixed in the same pass: "Add to collection" crashed on every single click for every user (a Base UI `Menu.Group` context requirement `AddToCollectionMenu` didn't satisfy); the prompt detail page could crash with a React hydration error whenever the server's and browser's default locale/timezone disagreed (`VersionHistory`'s undated `toLocaleString()`); prompts created via import never got a search embedding (the create/update paths already did). Runs against a production build, not `next dev` — dev mode's on-demand compilation made otherwise-correct navigation assertions flake.
+
+CI (`.github/workflows/ci.yml`) — tsc/lint/vitest/build on every push, no deploy step, no e2e step (needs a live test account, kept manual). `docs/DEPLOYMENT_CHECKLIST.md` — env vars, migration-before-deploy, Trigger.dev's separate deploy path, smoke test, rollback.
+
 ## Cross-Phase Rules (never relaxed)
 
 - No fake buttons — an unbuilt feature is disabled and labeled, never wired to a stub.
