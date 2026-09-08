@@ -19,6 +19,13 @@ jobs:
 
       - run: npm ci
 
+      # tsconfig.json's include picks up .next/types/**/*.ts (route param
+      # types like LayoutProps<"/">) — those are generated, not checked in,
+      # and only exist locally because this repo has always been built here
+      # before. A fresh checkout needs this or `tsc` fails on "Cannot find
+      # name 'LayoutProps'".
+      - run: npx next typegen
+
       - run: npx tsc --noEmit
 
       - run: npm run lint
