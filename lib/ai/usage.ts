@@ -1,5 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js"
-import type { Database } from "@/types/database.types"
+import { createServiceClient } from "@/lib/supabase/service"
 import { estimateCostUsd } from "./pricing"
 import type { AIProviderName } from "./types"
 
@@ -8,36 +7,36 @@ import type { AIProviderName } from "./types"
  * this is a thin, mandatory side effect, not an afterthought bolted onto each feature.
  * Best-effort: a logging failure must never take down the feature that triggered it.
  *
- * Takes an injected Supabase client rather than creating one itself, since callers
- * differ in context: a Next.js request has cookies to build a session-scoped client
- * from, but a Trigger.dev scheduled job has no session at all and must pass a
- * service-role client instead.
+ * Always writes through the service-role client: ai_usage_log is server-write
+ * only (migration 0020). Users can read their own rows but can never insert,
+ * update or delete them, because the daily spend cap (lib/ai/rate-limit.ts) is
+ * computed from this table and a client-written row (e.g. a negative cost)
+ * would let a user bypass it. Works the same from a Next.js request and from a
+ * Trigger.dev job, since neither needs a user session to log.
  */
-export async function logAiUsage(
-  supabase: SupabaseClient<Database>,
-  entry: {
-    userId: string | null
-    feature: string
-    provider: AIProviderName
-    model: string
-    inputTokens: number
-    outputTokens: number
-    latencyMs: number
-    error?: string
-    researchRunId?: string | null
-  }
-) {
+export async function logAiUsage(entry: {
+  userId: string | null
+  feature: string
+  provider: AIProviderName
+  model: string
+  inputTokens: number
+  outputTokens: number
+  latencyMs: number
+  error?: string
+  researchRunId?: string | null
+}) {
   try {
-    const costUsd = estimateCostUsd(entry.model, entry.inputTokens, entry.outputTokens)
+    const costUsd = Math.max(0, estimateCostUsd(entry.model, entry.inputTokens, entry.outputTokens))
+    const supabase = createServiceClient()
 
     const { error } = await supabase.from("ai_usage_log").insert({
       user_id: entry.userId,
       feature: entry.feature,
       provider: entry.provider,
       model: entry.model,
-      input_tokens: entry.inputTokens,
-      output_tokens: entry.outputTokens,
-      latency_ms: entry.latencyMs,
+      input_tokens: Math.max(0, entry.inputTokens),
+      output_tokens: Math.max(0, entry.outputTokens),
+      latency_ms: Math.max(0, entry.latencyMs),
       cost_usd: costUsd,
       error: entry.error ?? null,
       research_run_id: entry.researchRunId ?? null,

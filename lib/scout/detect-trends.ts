@@ -72,7 +72,7 @@ export async function detectTrends(
     maxTokens: 2048,
   })
 
-  await logAiUsage(supabase, {
+  await logAiUsage({
     userId,
     feature: "trend_detection",
     provider: result.provider,

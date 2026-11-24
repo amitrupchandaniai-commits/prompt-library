@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -19,7 +19,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "
 }
 
 export default async function PromptScoutPage() {
-  await requireSession()
+  await requireAdmin()
   const supabase = await createClient()
 
   const [{ data: runs }, { count: pendingCount }, { count: sourceCount }] = await Promise.all([

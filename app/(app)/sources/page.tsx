@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -6,7 +6,7 @@ import { AddSourceDialog } from "@/components/scout/AddSourceDialog"
 import { SourceRowActions } from "@/components/scout/SourceRowActions"
 
 export default async function SourcesPage() {
-  await requireSession()
+  await requireAdmin()
   const supabase = await createClient()
 
   const { data: sources } = await supabase

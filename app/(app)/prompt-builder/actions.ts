@@ -61,7 +61,7 @@ export async function buildPrompt(
   const provider = getAIProvider("anthropic")
   const supabase = await createClient()
 
-  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+  if (!(await isUnderDailyAiCap(supabase, user))) {
     return { error: DAILY_CAP_MESSAGE }
   }
 
@@ -74,7 +74,7 @@ export async function buildPrompt(
       maxTokens: 2048,
     })
 
-    await logAiUsage(supabase, {
+    await logAiUsage({
       userId: user.id,
       feature: "prompt_builder",
       provider: result.provider,
@@ -86,7 +86,7 @@ export async function buildPrompt(
 
     return { result: result.data }
   } catch (err) {
-    await logAiUsage(supabase, {
+    await logAiUsage({
       userId: user.id,
       feature: "prompt_builder",
       provider: provider.name,

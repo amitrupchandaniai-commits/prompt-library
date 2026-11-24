@@ -1,11 +1,11 @@
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CandidateReviewCard } from "@/components/scout/CandidateReviewCard"
 import { SyncFromSheetsButton } from "@/components/scout/SyncFromSheetsButton"
 
 export default async function ScoutQueuePage() {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const supabase = await createClient()
 
   const [{ data: candidates }, { data: googleIntegration }] = await Promise.all([
