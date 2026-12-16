@@ -1,6 +1,6 @@
 import { logger, schedules } from "@trigger.dev/sdk"
 import { createServiceClient } from "@/lib/supabase/service"
-import { runPromptScout, DEFAULT_SCOUT_CONFIG } from "@/lib/scout/pipeline"
+import { runPromptScout, WEEKLY_SCOUT_CONFIG } from "@/lib/scout/pipeline"
 import { logAuditEvent } from "@/lib/audit"
 
 // Headless job: no session/cookies exist here, so the owning user must be
@@ -23,7 +23,7 @@ export const weeklyPromptScout = schedules.task({
     }
 
     const supabase = createServiceClient()
-    const result = await runPromptScout(supabase, SCOUT_OWNER_USER_ID, DEFAULT_SCOUT_CONFIG)
+    const result = await runPromptScout(supabase, SCOUT_OWNER_USER_ID, WEEKLY_SCOUT_CONFIG)
 
     await logAuditEvent({
       userId: SCOUT_OWNER_USER_ID,

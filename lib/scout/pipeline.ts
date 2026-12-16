@@ -3,7 +3,9 @@ import type { Database } from "@/types/database.types"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
 import { generateEmbedding } from "@/lib/ai/embeddings"
-import { fetchFeedItems } from "./rss"
+import { htmlToText } from "./html"
+import { fetchFeedItems, fetchPageItem } from "./rss"
+import { saveTechniques } from "./techniques"
 import { hashContent } from "./content-hash"
 import { checkForInjection } from "./security-filter"
 import { CandidateAnalysisSchema, SCOUT_SYSTEM_PROMPT } from "./analyze"
@@ -29,6 +31,11 @@ export const DEFAULT_SCOUT_CONFIG: ScoutConfig = {
   // silently discarded before anyone sees them.
   minQualityScore: 50,
 }
+
+/** The weekly Trigger.dev job has 15 minutes, not one, so it can get through more sources. */
+export const WEEKLY_SCOUT_CONFIG: ScoutConfig = { ...DEFAULT_SCOUT_CONFIG, maxSources: 8 }
+
+const MAX_ANALYSIS_TOKENS = 4096
 
 const DUPLICATE_REJECT_THRESHOLD = 0.95
 const DUPLICATE_FLAG_THRESHOLD = 0.85
@@ -83,6 +90,9 @@ export async function runPromptScout(
       .from("sources")
       .select("id, name, url, type, trust_score")
       .eq("enabled", true)
+      .in("type", ["rss", "web"])
+      // Whichever has waited longest goes first, so every source gets its turn.
+      .order("last_scanned_at", { ascending: true, nullsFirst: true })
       .order("trust_score", { ascending: false })
       .limit(config.maxSources)
 
@@ -97,9 +107,16 @@ export async function runPromptScout(
 
       let items
       try {
-        items = source.type === "rss" ? await fetchFeedItems(source.url, config.maxItemsPerSource) : []
+        items =
+          source.type === "web" ? [await fetchPageItem(source.url)] : await fetchFeedItems(source.url, config.maxItemsPerSource)
       } catch (err) {
-        errors.push(`Failed to fetch ${source.name}: ${err instanceof Error ? err.message : "unknown error"}`)
+        const message = err instanceof Error ? err.message : "unknown error"
+        errors.push(`Failed to fetch ${source.name}: ${message}`)
+        // Counts as a turn, or a broken source would be first in line every time.
+        await supabase
+          .from("sources")
+          .update({ last_scanned_at: new Date().toISOString(), last_error: message.slice(0, 300) })
+          .eq("id", source.id)
         continue
       }
 
@@ -127,7 +144,10 @@ export async function runPromptScout(
         })
 
         // Security pre-filter — code-level, before this content ever reaches the LLM.
-        const injectionCheck = checkForInjection(rawContent)
+        // Checked as plain text too, so tags can't split a phrase to hide it.
+        const text = htmlToText(item.content)
+        const rawCheck = checkForInjection(rawContent)
+        const injectionCheck = rawCheck.safe ? checkForInjection(text) : rawCheck
         if (!injectionCheck.safe) {
           await supabase.from("research_candidates").insert({
             run_id: run.id,
@@ -154,10 +174,10 @@ export async function runPromptScout(
         try {
           const result = await provider.generateStructured({
             system: SCOUT_SYSTEM_PROMPT,
-            prompt: `Available categories: ${categoryNameList}\n\nSource: ${source.name}\nTitle: ${item.title}\n\nContent:\n${item.content.slice(0, 6000)}`,
+            prompt: `Available categories: ${categoryNameList}\n\nSource: ${source.name}\nTitle: ${item.title}\n\nContent:\n${text.slice(0, 6000)}`,
             schema: CandidateAnalysisSchema,
             schemaName: "candidate_analysis",
-            maxTokens: 2048,
+            maxTokens: MAX_ANALYSIS_TOKENS,
           })
           analysis = result.data
           totalInputTokens += result.inputTokens
@@ -176,6 +196,19 @@ export async function runPromptScout(
           errors.push(`Analysis failed for "${item.title}": ${err instanceof Error ? err.message : "unknown error"}`)
           itemsRejected += 1
           continue
+        }
+
+        // An article can explain a technique without being worth a whole prompt.
+        try {
+          await saveTechniques(supabase, {
+            techniques: analysis.techniques,
+            runId: run.id,
+            source,
+            sourceUrl: item.link,
+          })
+        } catch (err) {
+          console.error("saveTechniques failed", err)
+          errors.push(`Couldn't save techniques from "${item.title}"`)
         }
 
         if (!analysis.isUseful) {
@@ -308,7 +341,7 @@ export async function runPromptScout(
         pendingReviewCount += 1
       }
 
-      await supabase.from("sources").update({ last_scanned_at: new Date().toISOString() }).eq("id", source.id)
+      await supabase.from("sources").update({ last_scanned_at: new Date().toISOString(), last_error: null }).eq("id", source.id)
 
       // Write progress after every source, not just at the very end: if the
       // platform kills this invocation for running too long, that's a hard

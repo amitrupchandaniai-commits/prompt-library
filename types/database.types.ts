@@ -1418,11 +1418,72 @@ export type Database = {
         }
         Relationships: []
       }
+      scout_techniques: {
+        Row: {
+          created_at: string
+          description: string
+          example: string
+          id: string
+          last_seen_at: string
+          name: string
+          name_key: string
+          run_id: string | null
+          source_id: string | null
+          source_name: string | null
+          source_url: string
+          times_seen: number
+        }
+        Insert: {
+          created_at?: string
+          description: string
+          example: string
+          id?: string
+          last_seen_at?: string
+          name: string
+          name_key: string
+          run_id?: string | null
+          source_id?: string | null
+          source_name?: string | null
+          source_url: string
+          times_seen?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          example?: string
+          id?: string
+          last_seen_at?: string
+          name?: string
+          name_key?: string
+          run_id?: string | null
+          source_id?: string | null
+          source_name?: string | null
+          source_url?: string
+          times_seen?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scout_techniques_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "research_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scout_techniques_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sources: {
         Row: {
           created_at: string
           enabled: boolean
           id: string
+          last_error: string | null
           last_scanned_at: string | null
           name: string
           notes: string | null
@@ -1435,6 +1496,7 @@ export type Database = {
           created_at?: string
           enabled?: boolean
           id?: string
+          last_error?: string | null
           last_scanned_at?: string | null
           name: string
           notes?: string | null
@@ -1447,6 +1509,7 @@ export type Database = {
           created_at?: string
           enabled?: boolean
           id?: string
+          last_error?: string | null
           last_scanned_at?: string | null
           name?: string
           notes?: string | null

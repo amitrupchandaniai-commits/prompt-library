@@ -1,6 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import * as z from "zod"
 import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { runPromptScout, DEFAULT_SCOUT_CONFIG } from "@/lib/scout/pipeline"
@@ -37,6 +38,7 @@ export async function startScoutRun(): Promise<{ runId: string }> {
 
   revalidatePath("/prompt-scout")
   revalidatePath("/prompt-scout/queue")
+  revalidatePath("/prompt-scout/techniques")
   return result
 }
 
@@ -92,4 +94,26 @@ export async function syncFromSheetsNow(): Promise<{ updated: number; skipped: n
   revalidatePath("/prompt-scout/queue")
   revalidatePath("/prompts")
   return result
+}
+
+export async function deleteTechnique(id: string): Promise<{ error?: string }> {
+  const user = await requireAdmin()
+  if (!z.uuid().safeParse(id).success) return { error: "Technique not found." }
+  const supabase = await createClient()
+  const { data, error } = await supabase.from("scout_techniques").delete().eq("id", id).select("name")
+  if (error) {
+    console.error("deleteTechnique failed", error)
+    return { error: "Couldn't delete the technique. Please try again." }
+  }
+  if (data.length > 0) {
+    await logAuditEvent({
+      userId: user.id,
+      action: "scout_technique.deleted",
+      objectType: "scout_technique",
+      objectId: id,
+      newValue: { name: data[0].name },
+    })
+  }
+  revalidatePath("/prompt-scout/techniques")
+  return {}
 }

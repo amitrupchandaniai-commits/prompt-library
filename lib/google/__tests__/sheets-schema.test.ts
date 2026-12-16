@@ -86,7 +86,7 @@ const source: SourceRow = {
   type: "rss",
   trust_score: 80,
   enabled: true,
-  last_scanned_at: null,
+  last_scanned_at: null, last_error: null,
   scan_frequency: "weekly",
   notes: null,
   created_at: "2026-01-01T00:00:00Z",

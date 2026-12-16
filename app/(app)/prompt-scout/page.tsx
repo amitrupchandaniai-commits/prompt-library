@@ -89,9 +89,12 @@ export default async function PromptScoutPage() {
         </Card>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Link href="/prompt-scout/queue" className={buttonVariants({ variant: "outline" })}>
           Review queue{pendingCount ? ` (${pendingCount})` : ""}
+        </Link>
+        <Link href="/prompt-scout/techniques" className={buttonVariants({ variant: "outline" })}>
+          Techniques
         </Link>
         <Link href="/sources" className={buttonVariants({ variant: "outline" })}>
           Manage sources
