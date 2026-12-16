@@ -15,7 +15,22 @@ Every call records: feature (`prompt_builder | prompt_improver | prompt_tester |
 - Default weekly AI budget: **$10**, configurable in Settings → Costs, along with max tokens, max candidates, max sources.
 - The pipeline checks cumulative `cost_usd` for the current run against the budget **before** each non-critical step (e.g. before optionally improving a candidate that already passed quality scoring). Critical steps already committed (finishing the analysis of a candidate already fetched) are allowed to complete rather than left half-done.
 - On budget exhaustion: stop starting new non-critical work, save all progress so far, generate a partial weekly report explicitly marked partial, and notify the admin (in-app + run record flag).
-- User-facing AI features (Builder/Improver/Tester, Phase 2/6) get a simpler per-request cost estimate shown before the call where feasible, and a per-user daily/monthly soft cap configurable in Settings — exact UX decided when Phase 2 is built, not guessed here.
+
+### Limits per user and for the whole site (`lib/ai/limits.ts`)
+
+| Plan | Limit | Period (UTC) |
+|---|---|---|
+| Free | 5 runs, and at most $0.50 | Calendar month |
+| Pro | $3, any number of runs | Calendar month |
+| Demo account | $0.25 | Day |
+| Whole site | `SITE_DAILY_AI_CAP_USD` ($5 if not set) | Day |
+
+- One button press in the Builder, Improver, Tester or prompt tests is one run, however many AI calls it makes.
+- Before any AI call, `reserve_ai_run()` reserves the most the run could cost. The run doesn't start if that is more than what is left for the user or the site. Runs in progress count, so parallel presses can't pass a limit.
+- A run that gives no result isn't counted as a run. Anything it spent still counts toward the dollar limits.
+- If the limits can't be checked, nothing runs.
+- Prompt Scout and trend detection, started in the app, check only the site-wide cap. The weekly Trigger.dev jobs aren't stopped by it, but their spending counts toward it.
+- Embeddings (search and saving prompts) aren't logged or limited.
 
 ## 4. Dashboards (spec §43, built in Phase 6)
 
@@ -32,9 +47,9 @@ Per-model input/output token pricing is kept in a small config map (`lib/ai/pric
 
 ## 6. Prompt Tests
 
-Each test case makes two AI calls: the chosen model answers the prompt (`prompt_test`), then Claude Sonnet 5.5 grades the answer (`prompt_test_grader`). Both are logged in `ai_usage_log` and count toward the daily cap.
+Each test case makes two AI calls: the chosen model answers the prompt (`prompt_test`), then Claude Sonnet 5.5 grades the answer (`prompt_test_grader`). Both are logged in `ai_usage_log` and count toward the limits in §3.
 
-A run has at most 10 cases. It doesn't start if its maximum cost is more than what is left of today's cap. The maximum assumes every call uses its full output limit, so real runs cost much less.
+A run has at most 10 cases. It doesn't start if its maximum cost is more than what is left. On the Free plan's $0.50, that rules out larger runs on Opus and Sonnet. The maximum assumes every call uses its full output limit, so real runs cost much less.
 
 | Model tested | Measured, 5 cases | Maximum, 5 cases | Maximum, 10 cases |
 |---|---|---|---|
@@ -46,4 +61,4 @@ Measured figures are one real test case per model (a short customer email) on 20
 
 ## 7. Prompt Tester
 
-The Prompt Tester page offers the same three models. Each selected model makes one call, logged as `prompt_tester` and counted toward the daily cap. As with prompt tests, nothing runs if the maximum cost of the selected models is more than what is left today. The server only accepts models from the list, because a model with no known price would be logged as free.
+The Prompt Tester page offers the same three models. Each selected model makes one call, logged as `prompt_tester` and counted toward the limits in §3. As with prompt tests, nothing runs if the maximum cost of the selected models is more than what is left. The server only accepts models from the list, because a model with no known price would be logged as free.

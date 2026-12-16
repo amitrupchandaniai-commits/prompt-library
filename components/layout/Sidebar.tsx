@@ -24,6 +24,9 @@ import {
   ShieldCheck,
   DollarSign,
   History,
+  Package,
+  CreditCard,
+  TicketCheck,
 } from "lucide-react"
 
 type NavItem = {
@@ -36,6 +39,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Explore", href: "/explore", icon: Compass },
+  { label: "Packs", href: "/packs", icon: Package },
   { label: "Prompt Library", href: "/prompts", icon: Library },
   { label: "Prompt Builder", href: "/prompt-builder", icon: Wand2 },
   { label: "Prompt Improver", href: "/prompt-improver", icon: Sparkles },
@@ -49,6 +53,8 @@ const NAV_ITEMS: NavItem[] = [
   { label: "AI Costs", href: "/costs", icon: DollarSign },
   { label: "Analytics", href: "/analytics", icon: BarChart3 },
   { label: "Activity", href: "/activity", icon: History },
+  { label: "Pricing", href: "/pricing", icon: CreditCard },
+  { label: "Redeem Code", href: "/redeem", icon: TicketCheck },
   { label: "Settings", href: "/settings", icon: Settings },
 ]
 

@@ -5,7 +5,8 @@ import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
-import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
+import { failedCallUsage, finishAiRun, startAiRun } from "@/lib/ai/limits"
+import { estimateMaxCostUsd } from "@/lib/costs/estimate"
 import { slugify } from "@/lib/slugify"
 import { detectVariables } from "@/lib/variables"
 import { FRAMEWORK_LIST, FrameworkSelectionSchema, type FrameworkSelection } from "@/lib/frameworks"
@@ -24,6 +25,15 @@ export type ImproverFormState = {
   originalPromptText?: string
   framework?: FrameworkAnalysis
 } | undefined
+
+// 3072 was too low: this schema's output (7 scores + problemsFound +
+// recommendations + a full rewritten prompt + explanation) is the most
+// verbose structured output in the app, and got cut off mid-JSON for
+// longer inputs — the Anthropic SDK's structured-output parser can't
+// recover from truncated JSON, so this silently failed for anyone
+// improving a longer prompt.
+// Raised again from 8192 to leave room for the framework analysis.
+const MAX_TOKENS = 10240
 
 const SYSTEM_PROMPT = `You are an expert prompt engineer reviewing a prompt someone else wrote. Analyze it and produce an improved version.
 
@@ -61,26 +71,21 @@ export async function improvePrompt(
   }
 
   const provider = getAIProvider("anthropic")
-  const supabase = await createClient()
+  const run = await startAiRun(
+    user,
+    "prompt_improver",
+    estimateMaxCostUsd(provider.model, SYSTEM_PROMPT + parsed.data.promptText, MAX_TOKENS)
+  )
+  if (run.error !== undefined) return { error: run.error }
 
-  if (!(await isUnderDailyAiCap(supabase, user))) {
-    return { error: DAILY_CAP_MESSAGE }
-  }
-
+  let gaveResult = false
   try {
     const result = await provider.generateStructured({
       system: SYSTEM_PROMPT,
       prompt: parsed.data.promptText,
       schema: ImproverOutputSchema,
       schemaName: "prompt_improver_output",
-      // 3072 was too low: this schema's output (7 scores + problemsFound +
-      // recommendations + a full rewritten prompt + explanation) is the most
-      // verbose structured output in the app, and got cut off mid-JSON for
-      // longer inputs — the Anthropic SDK's structured-output parser can't
-      // recover from truncated JSON, so this silently failed for anyone
-      // improving a longer prompt.
-      // Raised again from 8192 to leave room for the framework analysis.
-      maxTokens: 10240,
+      maxTokens: MAX_TOKENS,
     })
 
     await logAiUsage({
@@ -93,6 +98,7 @@ export async function improvePrompt(
       latencyMs: result.latencyMs,
     })
 
+    gaveResult = true
     return {
       result: result.data,
       originalPromptText: parsed.data.promptText,
@@ -105,9 +111,7 @@ export async function improvePrompt(
       feature: "prompt_improver",
       provider: provider.name,
       model: provider.model,
-      inputTokens: 0,
-      outputTokens: 0,
-      latencyMs: 0,
+      ...failedCallUsage(err),
       error: message,
     })
     const truncated = /unterminated string|failed to parse structured output/i.test(message)
@@ -116,6 +120,8 @@ export async function improvePrompt(
         ? "This prompt is too long for a full analysis right now. Try a shorter prompt, or split it into smaller parts."
         : "Couldn't analyze this prompt right now. Please try again.",
     }
+  } finally {
+    await finishAiRun(run.runId, gaveResult)
   }
 }
 

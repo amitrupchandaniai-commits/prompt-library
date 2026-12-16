@@ -131,9 +131,22 @@ Not yet added: `google_sheet_row_id` / `drive_report_status` columns (Phase 5).
 
 RLS: users see and write only their own rows. The demo account can read but not write these three tables (`is_demo_user()`); it can still save a framework on a prompt. Runs and results can't be edited or deleted by users, except by deleting the prompt.
 
+## Packs, Pro and AI Runs (migration 0022)
+
+- **`packs`**: slug, name, description, core and kit prices in US cents (no kit price means no workflow-kit edition), is_published, sort_order.
+- **`pack_prompts`**: pack_id, section (`core|kit`), position, title, purpose, prompt_text, example_input, tip, framework, is_free_sample. Titles are unique within a pack.
+- **`entitlements`**: who can open what. user_id, pack_id (null = every published pack, for Pro), edition (`core|kit`), source (`purchase|subscription|code`), expires_at (null = never).
+- **`pack_purchases`**, **`subscriptions`**, **`stripe_customers`**, **`stripe_events`**: what Stripe has told the app. `livemode` keeps test and live records apart.
+- **`unlock_code_batches`**, **`unlock_codes`**: single-use codes. Only a SHA-256 hash of each code is stored.
+- **`ai_runs`**: one row per AI button press, reserved before the AI is called. Used for the monthly and site-wide limits.
+
+RLS: a user can read a prompt if it's a free sample in a published pack, or if they hold an entitlement that covers its section. The demo account only ever gets free samples, and admins get no exception. Users can read their own entitlements, subscriptions and purchases. Customers, webhook events, codes and AI runs can't be read from the browser, and users can't write to any of these tables: all writes go through the server. `pack_prompt_counts()` gives the size of a pack without showing its titles.
+
+Pack prompt text is never stored in this repository. See `docs/PACKS_AND_BILLING.md`.
+
 ## `ai_usage_log` (Phase 2, active)
 
-id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owner (`user_id`) can select/insert own rows — see `docs/AI_COST_CONTROL.md`.
+id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owners can read their own rows; only the server writes them. See `docs/AI_COST_CONTROL.md`.
 
 ## Migration File Map
 
@@ -152,3 +165,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0011_prompt_scout.sql` | `sources`, `research_runs`, `research_candidates`, `processed_content` (Phase 4) |
 | `0012_seed_sources.sql` | seeds the 5 verified starter sources |
 | `0021_prompt_tests_and_frameworks.sql` | `prompts.framework` + `framework_parts`, `is_demo_user()`, `prompt_test_cases`, `prompt_test_runs`, `prompt_test_results` |
+| `0022_packs_and_pro.sql` | packs, pack prompts, entitlements, Stripe records, unlock codes and `ai_runs`, with the functions that grant access and reserve AI runs |

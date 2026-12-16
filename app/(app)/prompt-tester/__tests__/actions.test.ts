@@ -1,21 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
-  spentToday: 0,
+  refuse: "",
+  started: [] as unknown[][],
+  finished: [] as unknown[][],
   logged: [] as Record<string, unknown>[],
   generateText: vi.fn(),
 }))
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/dal", () => ({ requireSession: async () => ({ id: "u", email: "a@example.com", app_metadata: {} }) }))
-vi.mock("@/lib/supabase/server", () => {
-  const query = {
-    select: () => query,
-    eq: () => query,
-    gte: async () => ({ data: [{ cost_usd: state.spentToday }], error: null }),
-  }
-  return { createClient: async () => ({ from: () => query }) }
-})
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }))
+// The limits themselves are tested in lib/ai/__tests__/limits.test.ts and migration-0022.test.ts.
+vi.mock("@/lib/ai/limits", async (original) => ({
+  ...(await original<typeof import("@/lib/ai/limits")>()),
+  startAiRun: async (...args: unknown[]) => {
+    state.started.push(args)
+    return state.refuse ? { error: state.refuse } : { runId: "r1" }
+  },
+  finishAiRun: async (...args: unknown[]) => {
+    state.finished.push(args)
+  },
+}))
 // The real logAiUsage runs; only its database client is replaced.
 vi.mock("@/lib/supabase/service", () => ({
   createServiceClient: () => ({
@@ -42,7 +48,9 @@ const answer = (model: string, over = {}) => ({
 })
 
 beforeEach(() => {
-  state.spentToday = 0
+  state.refuse = ""
+  state.started = []
+  state.finished = []
   state.logged = []
   state.generateText.mockReset().mockImplementation(async (model: string) => answer(model))
 })
@@ -61,17 +69,25 @@ describe("runPromptTest", () => {
     }
   })
 
-  it("makes no call once today's limit is used up", async () => {
-    state.spentToday = 2
-    expect((await runPromptTest("Hi", ["claude-haiku-5-5"])).error).toMatch(/today's AI usage limit/)
-    expect(state.generateText).not.toHaveBeenCalled()
+  it("reserves one run with its maximum cost, and counts it when there's an answer", async () => {
+    await runPromptTest("Hi", ["claude-haiku-5-5", "claude-opus-5-5"])
+    expect(state.started).toHaveLength(1)
+    expect(state.started[0][1]).toBe("prompt_tester")
+    expect(state.started[0][2]).toBeCloseTo(0.084, 3)
+    expect(state.finished).toEqual([["r1", true]])
   })
 
-  it("makes no call when the maximum cost is more than what's left", async () => {
-    state.spentToday = 1.95
-    expect((await runPromptTest("Hi", ["claude-opus-5-5"])).error).toMatch(/could cost up to \$0\.08, but you have \$0\.05/)
+  it("makes no call when a limit refuses the run", async () => {
+    state.refuse = "Limit reached"
+    expect((await runPromptTest("Hi", ["claude-haiku-5-5"])).error).toBe("Limit reached")
     expect(state.generateText).not.toHaveBeenCalled()
-    expect((await runPromptTest("Hi", ["claude-haiku-5-5"])).results).toHaveLength(1)
+    expect(state.finished).toEqual([])
+  })
+
+  it("doesn't count a run in which every model failed", async () => {
+    state.generateText.mockRejectedValue(new Error("overloaded"))
+    await runPromptTest("Hi", ["claude-haiku-5-5"])
+    expect(state.finished).toEqual([["r1", false]])
   })
 
   it("rejects a model that isn't on the list", async () => {

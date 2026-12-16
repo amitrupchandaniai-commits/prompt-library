@@ -4,7 +4,8 @@ import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
-import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
+import { failedCallUsage, finishAiRun, startAiRun } from "@/lib/ai/limits"
+import { estimateMaxCostUsd } from "@/lib/costs/estimate"
 import { slugify } from "@/lib/slugify"
 import { detectVariables } from "@/lib/variables"
 import { FRAMEWORKS, FrameworkSelectionSchema, readFrameworkForm, type FrameworkSelection } from "@/lib/frameworks"
@@ -21,6 +22,8 @@ export type BuilderFormState = {
   result?: PromptBuilderOutput
   framework?: FrameworkSelection
 } | undefined
+
+const MAX_TOKENS = 2048
 
 const SYSTEM_PROMPT = `You are an expert prompt engineer. Given a user's rough description of what they want AI to help with, plus whatever optional details they've provided, write a complete, professional, ready-to-use prompt.
 
@@ -98,19 +101,21 @@ export async function buildPrompt(
   if (!("system" in request)) return request
 
   const provider = getAIProvider("anthropic")
-  const supabase = await createClient()
+  const run = await startAiRun(
+    user,
+    "prompt_builder",
+    estimateMaxCostUsd(provider.model, request.system + request.prompt, MAX_TOKENS)
+  )
+  if (run.error !== undefined) return { error: run.error }
 
-  if (!(await isUnderDailyAiCap(supabase, user))) {
-    return { error: DAILY_CAP_MESSAGE }
-  }
-
+  let gaveResult = false
   try {
     const result = await provider.generateStructured({
       system: request.system,
       prompt: request.prompt,
       schema: PromptBuilderOutputSchema,
       schemaName: "prompt_builder_output",
-      maxTokens: 2048,
+      maxTokens: MAX_TOKENS,
     })
 
     await logAiUsage({
@@ -123,6 +128,7 @@ export async function buildPrompt(
       latencyMs: result.latencyMs,
     })
 
+    gaveResult = true
     return { result: result.data, framework: request.framework }
   } catch (err) {
     await logAiUsage({
@@ -130,12 +136,12 @@ export async function buildPrompt(
       feature: "prompt_builder",
       provider: provider.name,
       model: provider.model,
-      inputTokens: 0,
-      outputTokens: 0,
-      latencyMs: 0,
+      ...failedCallUsage(err),
       error: err instanceof Error ? err.message : "Unknown error",
     })
     return { error: "Couldn't generate a prompt right now. Please try again." }
+  } finally {
+    await finishAiRun(run.runId, gaveResult)
   }
 }
 

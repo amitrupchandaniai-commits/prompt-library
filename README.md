@@ -15,6 +15,7 @@ A personal "second brain" for AI prompts — save, organize, search, build, and 
 - **Prompt Improver** — paste any prompt → scored on 7 dimensions + AI-rewritten version, applicable to a library prompt or standalone
 - **Framework templates** — CO-STAR, RISEN, RTF and CRISPE in the Builder (one field per part); the Improver names the best-fit framework and suggests text for missing parts; filter the library by framework
 - **Prompt tests** — save test cases on a prompt, run them on Claude Haiku 5.5, Sonnet 5.5 or Opus 5.5, and get a 0–10 score with a reason for each; scores are kept per version and model, and drops are flagged after an edit
+- **Packs and Pro** — paid prompt packs, a Pro subscription and single-use unlock codes, with Stripe Checkout; see [`docs/PACKS_AND_BILLING.md`](docs/PACKS_AND_BILLING.md). Pack prompts are never stored in this repository
 - **AI cost tracking** — every AI call logged with tokens/latency/cost (`ai_usage_log`)
 - **Prompt Scout** — autonomous research agent: discover→fetch→dedupe→security-filter→analyze→score→queue pipeline over a curated `sources` registry, runnable manually (`/prompt-scout`) or on a Trigger.dev weekly schedule (`trigger/prompt-scout.ts`, Sunday 02:00 UTC by default), with an in-app review queue (`/prompt-scout/queue`) — manual approve/reject only, nothing auto-publishes
 - **Dashboard** with real KPIs
@@ -50,11 +51,13 @@ Copy `.env.example` to `.env.local` and fill in the values.
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Core | Supabase dashboard → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Core | Supabase dashboard → Project Settings → API (publishable key) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Audit log | Supabase dashboard → Project Settings → API (service role — **secret**). Without it, audit-log writes are silently skipped; everything else still works. |
+| `SUPABASE_SERVICE_ROLE_KEY` | AI features, billing, unlock codes, audit log | Supabase dashboard → Project Settings → API (service role — **secret**). Without it, AI limits can't be checked, so no AI feature runs. |
 | `NEXT_PUBLIC_SITE_URL` | Magic-link / OAuth redirects | Your local/deployed base URL |
 | `ANTHROPIC_API_KEY` | Prompt Builder / Improver | [console.anthropic.com](https://console.anthropic.com/) → Settings → API Keys |
 | `ANTHROPIC_WORKSPACE_ID` | Only if your Anthropic key is org/workspace-linked | Anthropic Console → Settings → Workspaces (full ID, table view truncates it) |
 | `OPENAI_API_KEY` | Semantic search (embeddings) | [platform.openai.com](https://platform.openai.com/) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_YEARLY` | Selling packs and Pro | See [`docs/PACKS_AND_BILLING.md`](docs/PACKS_AND_BILLING.md) |
+| `SITE_DAILY_AI_CAP_USD` | Optional: daily AI cap for the whole site ($5 if not set) | Your choice |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google sign-in | Google Cloud Console → APIs & Services → Credentials → OAuth client, redirect URI `<supabase-url>/auth/v1/callback`; enable the Google provider in Supabase Auth with these |
 | `GOOGLE_REDIRECT_URI` | Reserved for Phase 5 (Sheets/Drive) | — |
 | `TRIGGER_SECRET_KEY` / `TRIGGER_PROJECT_ID` | Trigger.dev CLI login/deploy | Trigger.dev dashboard |
@@ -65,7 +68,7 @@ Copy `.env.example` to `.env.local` and fill in the values.
 
 ## Supabase setup
 
-A Supabase project ("Prompt Library", region `ap-south-1`) was created for this build and migrations `0001`–`0020` in `supabase/migrations/` are already applied to it (`0021` must be applied before deploying the code that uses it, see `docs/DEPLOYMENT_CHECKLIST.md`) — `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` already point at it. To set this up from scratch elsewhere:
+A Supabase project ("Prompt Library", region `ap-south-1`) was created for this build and migrations `0001`–`0021` in `supabase/migrations/` are already applied to it (`0022` must be applied before deploying the code that uses it, see `docs/DEPLOYMENT_CHECKLIST.md`) — `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` already point at it. To set this up from scratch elsewhere:
 
 1. Create a Supabase project.
 2. Apply migrations in order (`supabase/migrations/0001_*.sql` through the highest-numbered file) via the SQL editor, the Supabase CLI, or the Supabase MCP tools.

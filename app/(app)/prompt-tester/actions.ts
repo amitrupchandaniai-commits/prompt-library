@@ -4,7 +4,7 @@ import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
-import { remainingDailyAiBudgetUsd, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
+import { failedCallUsage, finishAiRun, startAiRun } from "@/lib/ai/limits"
 import { estimateMaxCostUsd } from "@/lib/costs/estimate"
 import { AVAILABLE_MODELS, TesterInputSchema, TESTER_MAX_TOKENS } from "@/lib/validations/prompt-tester"
 
@@ -30,19 +30,12 @@ export async function runPromptTest(
   const parsed = TesterInputSchema.safeParse({ promptText, models })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the prompt and try again." }
 
-  const supabase = await createClient()
-  const remaining = await remainingDailyAiBudgetUsd(supabase, user)
-  if (remaining <= 0) return { error: DAILY_CAP_MESSAGE }
-
   const maxCost = parsed.data.models.reduce(
     (sum, model) => sum + estimateMaxCostUsd(model, parsed.data.promptText, TESTER_MAX_TOKENS),
     0
   )
-  if (maxCost > remaining) {
-    return {
-      error: `This test could cost up to $${maxCost.toFixed(2)}, but you have $${remaining.toFixed(2)} of today's AI limit left. Choose fewer or cheaper models, shorten the prompt, or try again tomorrow.`,
-    }
-  }
+  const run = await startAiRun(user, "prompt_tester", maxCost)
+  if (run.error !== undefined) return { error: run.error }
 
   const selections = AVAILABLE_MODELS.filter((m) => parsed.data.models.includes(m.model))
 
@@ -94,9 +87,7 @@ export async function runPromptTest(
         feature: "prompt_tester",
         provider: selection.provider,
         model: selection.model,
-        inputTokens: 0,
-        outputTokens: 0,
-        latencyMs: 0,
+        ...failedCallUsage(outcome.reason),
         error: message,
       })
 
@@ -111,6 +102,7 @@ export async function runPromptTest(
       } satisfies TestResult
     })
   )
+  await finishAiRun(run.runId, outcomes.some((o) => o.status === "fulfilled"))
   return { results }
 }
 

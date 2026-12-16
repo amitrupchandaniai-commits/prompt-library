@@ -36,7 +36,15 @@ Mitigated structurally: all state-changing routes require `POST/PATCH/DELETE`, c
 
 ## 7. Rate Limiting & Abuse
 
-Deferred design note for Phase 6/7: API routes that call paid AI providers get a per-user rate limit before implementation, to prevent runaway cost/abuse. Not needed in Phase 1 (no AI calls yet).
+AI features have per-user and site-wide limits that are reserved in the database before any AI call and block the call if they can't be checked. See `AI_COST_CONTROL.md` §3.
+
+## 7a. Packs & Payments
+
+- **Pack prompts** are readable only through row-level security on `pack_prompts` (migration 0022). Entitlements, purchases, subscriptions and codes can't be written from the browser by anyone, the admin included; only server code and the Stripe webhook write them.
+- **The webhook** (`/api/stripe/webhook`) is the one route `proxy.ts` leaves open. It checks Stripe's signature, ignores events from the wrong mode, and reads the current state from Stripe instead of trusting the event.
+- **Test mode:** Stripe's test cards are public, so with test keys only the admin can check out, and test payments from anyone else are ignored.
+- **Unlock codes** are 80 random bits, stored only as SHA-256 hashes, and redeemed under a row lock so each works once.
+- **Pack text never goes in this repository**, which is public. `packs-private/`, `*.xlsx` and `*.csv` are ignored by git.
 
 ## 8. Threat Checklist (spec §60) — Phase 1 Coverage
 

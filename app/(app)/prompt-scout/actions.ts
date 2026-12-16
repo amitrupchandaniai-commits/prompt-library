@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server"
 import { runPromptScout, DEFAULT_SCOUT_CONFIG } from "@/lib/scout/pipeline"
 import { publishCandidate } from "@/lib/scout/publish-candidate"
 import { logAuditEvent } from "@/lib/audit"
-import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
+import { finishAiRun, startSiteAiRun } from "@/lib/ai/limits"
 import { syncCandidateToSheets } from "@/lib/google/sync"
 import { syncReviewColumnsFromSheets } from "@/lib/google/reverse-sync"
 
@@ -14,15 +14,19 @@ import { syncReviewColumnsFromSheets } from "@/lib/google/reverse-sync"
 // functions are allowed there) — it's set on app/(app)/prompt-scout/page.tsx
 // instead, which is what actually governs a Server Action invoked from it.
 
+/** Held against the site-wide cap while a run is going: four items at most (DEFAULT_SCOUT_CONFIG). */
+const SCOUT_RUN_ESTIMATE_USD = 0.25
+
 export async function startScoutRun(): Promise<{ runId: string }> {
   const user = await requireAdmin()
   const supabase = await createClient()
 
-  if (!(await isUnderDailyAiCap(supabase, user))) {
-    throw new Error(DAILY_CAP_MESSAGE)
-  }
+  const aiRun = await startSiteAiRun(user, "prompt_scout", SCOUT_RUN_ESTIMATE_USD)
+  if (aiRun.error !== undefined) throw new Error(aiRun.error)
 
-  const result = await runPromptScout(supabase, user.id, DEFAULT_SCOUT_CONFIG)
+  const result = await runPromptScout(supabase, user.id, DEFAULT_SCOUT_CONFIG).finally(() =>
+    finishAiRun(aiRun.runId, true)
+  )
 
   await logAuditEvent({
     userId: user.id,
