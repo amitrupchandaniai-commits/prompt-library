@@ -8,6 +8,8 @@ import { logAiUsage } from "@/lib/ai/usage"
 import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
 import { slugify } from "@/lib/slugify"
 import { detectVariables } from "@/lib/variables"
+import { FRAMEWORK_LIST, FrameworkSelectionSchema, type FrameworkSelection } from "@/lib/frameworks"
+import { normalizeAnalysis, type FrameworkAnalysis } from "@/lib/framework-analysis"
 import { embedPrompt, embeddableContent } from "@/lib/ai/embed-prompt"
 import {
   ImproverInputSchema,
@@ -20,6 +22,7 @@ export type ImproverFormState = {
   fieldErrors?: Record<string, string[]>
   result?: ImproverOutput
   originalPromptText?: string
+  framework?: FrameworkAnalysis
 } | undefined
 
 const SYSTEM_PROMPT = `You are an expert prompt engineer reviewing a prompt someone else wrote. Analyze it and produce an improved version.
@@ -37,7 +40,11 @@ List specific problemsFound (not generic advice — reference what's actually mi
 
 Then write improvedPrompt: a rewritten version that fixes the problems found. CRITICAL RULE: never change what the user is actually trying to accomplish. You are improving clarity, structure, and completeness — not changing the goal, scope, or subject matter. If the original prompt is ambiguous about intent, preserve the most plausible reading rather than guessing something different.
 
-Finally, write a short explanation of what changed and why.`
+Write a short explanation of what changed and why.
+
+Finally, fill in frameworkAnalysis. Choose the one framework the ORIGINAL prompt fits best:
+${FRAMEWORK_LIST.map((f) => `- ${f.id} (${f.name}): ${f.parts.map((p) => `${p.key} = ${p.label}`).join(", ")}. ${f.summary}`).join("\n")}
+List every part of that framework once, under presentParts if the original prompt covers it (quote or closely summarize what it says) or under missingParts if it doesn't. Each missingParts suggestion must be a specific fill that suits this prompt's goal, written so it can be pasted in as is; use a {{VARIABLE_NAME}} placeholder for any fact only the user knows. Do not put these suggestions into improvedPrompt — the user decides which to add.`
 
 export async function improvePrompt(
   _prevState: ImproverFormState,
@@ -72,7 +79,8 @@ export async function improvePrompt(
       // longer inputs — the Anthropic SDK's structured-output parser can't
       // recover from truncated JSON, so this silently failed for anyone
       // improving a longer prompt.
-      maxTokens: 8192,
+      // Raised again from 8192 to leave room for the framework analysis.
+      maxTokens: 10240,
     })
 
     await logAiUsage({
@@ -85,7 +93,11 @@ export async function improvePrompt(
       latencyMs: result.latencyMs,
     })
 
-    return { result: result.data, originalPromptText: parsed.data.promptText }
+    return {
+      result: result.data,
+      originalPromptText: parsed.data.promptText,
+      framework: normalizeAnalysis(result.data.frameworkAnalysis),
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error"
     await logAiUsage({
@@ -110,9 +122,11 @@ export async function improvePrompt(
 /** Applies an improvement to an existing library prompt as a new version — never overwrites the original. */
 export async function applyImprovementToPrompt(
   promptId: string,
-  improvedPrompt: string
+  improvedPrompt: string,
+  frameworkSelection?: FrameworkSelection
 ): Promise<{ id: string }> {
   const user = await requireSession()
+  const framework = frameworkSelection ? FrameworkSelectionSchema.parse(frameworkSelection) : null
   const supabase = await createClient()
 
   const { data: existing } = await supabase
@@ -132,6 +146,8 @@ export async function applyImprovementToPrompt(
       improved_prompt: improvedPrompt,
       original_prompt: existing.original_prompt ?? existing.prompt_text,
       variables: detectVariables(improvedPrompt),
+      // Left alone unless the user chose to save the detected framework.
+      ...(framework && { framework: framework.framework, framework_parts: framework.parts }),
     })
     .eq("id", promptId)
     .eq("user_id", user.id)
@@ -165,9 +181,11 @@ export async function applyImprovementToPrompt(
 /** Saves an improved prompt (from pasted text with no library prompt behind it) as a brand-new prompt. */
 export async function saveImprovedAsNewPrompt(
   originalPromptText: string,
-  improvedPrompt: string
+  improvedPrompt: string,
+  frameworkSelection?: FrameworkSelection
 ): Promise<{ id: string }> {
   const user = await requireSession()
+  const framework = frameworkSelection ? FrameworkSelectionSchema.parse(frameworkSelection) : null
   const supabase = await createClient()
 
   const title = improvedPrompt.split("\n")[0]?.slice(0, 80).trim() || "Improved Prompt"
@@ -200,6 +218,8 @@ export async function saveImprovedAsNewPrompt(
       original_prompt: originalPromptText,
       improved_prompt: improvedPrompt,
       variables: detectVariables(improvedPrompt),
+      framework: framework?.framework ?? null,
+      framework_parts: framework?.parts ?? {},
     })
     .select("id")
     .single()

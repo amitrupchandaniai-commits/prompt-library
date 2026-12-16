@@ -7,6 +7,7 @@ import { logAiUsage } from "@/lib/ai/usage"
 import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
 import { slugify } from "@/lib/slugify"
 import { detectVariables } from "@/lib/variables"
+import { FRAMEWORKS, FrameworkSelectionSchema, readFrameworkForm, type FrameworkSelection } from "@/lib/frameworks"
 import { embedPrompt, embeddableContent } from "@/lib/ai/embed-prompt"
 import {
   PromptBuilderInputSchema,
@@ -18,6 +19,7 @@ export type BuilderFormState = {
   error?: string
   fieldErrors?: Record<string, string[]>
   result?: PromptBuilderOutput
+  framework?: FrameworkSelection
 } | undefined
 
 const SYSTEM_PROMPT = `You are an expert prompt engineer. Given a user's rough description of what they want AI to help with, plus whatever optional details they've provided, write a complete, professional, ready-to-use prompt.
@@ -29,11 +31,39 @@ Where the user's own details would benefit from a variable placeholder for reuse
 
 Never invent facts, constraints, or requirements the user didn't provide. Preserve the user's intent exactly — you are formatting and structuring their request, not changing what they asked for.`
 
-export async function buildPrompt(
-  _prevState: BuilderFormState,
+function frameworkSystemPrompt({ framework }: FrameworkSelection): string {
+  const { name, parts } = FRAMEWORKS[framework]
+  return `You are an expert prompt engineer. Given what a user wrote for each part of the ${name} framework, write a complete, professional, ready-to-use prompt.
+
+Use exactly these labelled sections, in this order: ${parts.map((p) => p.label.toUpperCase()).join(", ")}. OMIT any section the user gave you nothing for — never write a section with invented or placeholder content.
+
+Where the user's own details would benefit from a variable placeholder for reuse (e.g. a company name, product, or audience mentioned only once), use {{VARIABLE_NAME}} syntax instead of hardcoding it.
+
+Never invent facts, constraints, or requirements the user didn't provide. Preserve the user's intent exactly — you are formatting and structuring their request, not changing what they asked for.`
+}
+
+/** The model input for either the general form or a framework template. */
+function readBuilderForm(
   formData: FormData
-): Promise<BuilderFormState> {
-  const user = await requireSession()
+):
+  | { system: string; prompt: string; framework?: FrameworkSelection }
+  | { error?: string; fieldErrors?: Record<string, string[]> } {
+  const { selection, error } = readFrameworkForm(formData)
+  if (error) return { error }
+  if (selection) {
+    const { parts, requiredPart } = FRAMEWORKS[selection.framework]
+    if (!selection.parts[requiredPart]) {
+      return { error: `Fill in ${parts.find((p) => p.key === requiredPart)?.label} to build this prompt.` }
+    }
+    return {
+      system: frameworkSystemPrompt(selection),
+      prompt: parts
+        .filter((p) => selection.parts[p.key])
+        .map((p) => `${p.label}: ${selection.parts[p.key]}`)
+        .join("\n\n"),
+      framework: selection,
+    }
+  }
 
   const parsed = PromptBuilderInputSchema.safeParse({
     objective: formData.get("objective") || undefined,
@@ -47,16 +77,25 @@ export async function buildPrompt(
     outputFormat: formData.get("outputFormat") || undefined,
     successCriteria: formData.get("successCriteria") || undefined,
   })
+  if (!parsed.success) return { fieldErrors: parsed.error.flatten().fieldErrors }
 
-  if (!parsed.success) {
-    return { fieldErrors: parsed.error.flatten().fieldErrors }
+  return {
+    system: SYSTEM_PROMPT,
+    prompt: Object.entries(parsed.data)
+      .filter(([, value]) => value)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join("\n\n"),
   }
+}
 
-  const data = parsed.data
-  const userPrompt = Object.entries(data)
-    .filter(([, value]) => value)
-    .map(([key, value]) => `${key}: ${value}`)
-    .join("\n\n")
+export async function buildPrompt(
+  _prevState: BuilderFormState,
+  formData: FormData
+): Promise<BuilderFormState> {
+  const user = await requireSession()
+
+  const request = readBuilderForm(formData)
+  if (!("system" in request)) return request
 
   const provider = getAIProvider("anthropic")
   const supabase = await createClient()
@@ -67,8 +106,8 @@ export async function buildPrompt(
 
   try {
     const result = await provider.generateStructured({
-      system: SYSTEM_PROMPT,
-      prompt: userPrompt,
+      system: request.system,
+      prompt: request.prompt,
       schema: PromptBuilderOutputSchema,
       schemaName: "prompt_builder_output",
       maxTokens: 2048,
@@ -84,7 +123,7 @@ export async function buildPrompt(
       latencyMs: result.latencyMs,
     })
 
-    return { result: result.data }
+    return { result: result.data, framework: request.framework }
   } catch (err) {
     await logAiUsage({
       userId: user.id,
@@ -100,8 +139,12 @@ export async function buildPrompt(
   }
 }
 
-export async function saveBuiltPrompt(output: PromptBuilderOutput): Promise<{ id: string }> {
+export async function saveBuiltPrompt(
+  output: PromptBuilderOutput,
+  frameworkSelection?: FrameworkSelection
+): Promise<{ id: string }> {
   const user = await requireSession()
+  const framework = frameworkSelection ? FrameworkSelectionSchema.parse(frameworkSelection) : null
   const supabase = await createClient()
 
   const baseSlug = slugify(output.title) || "prompt"
@@ -129,6 +172,8 @@ export async function saveBuiltPrompt(output: PromptBuilderOutput): Promise<{ id
       prompt_text: output.promptText,
       prompt_type: "AI Built",
       variables: detectVariables(output.promptText),
+      framework: framework?.framework ?? null,
+      framework_parts: framework?.parts ?? {},
     })
     .select("id")
     .single()

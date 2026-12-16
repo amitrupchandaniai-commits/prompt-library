@@ -17,3 +17,5 @@ export function isDemoUser(user: Pick<User, "email" | "app_metadata"> | null | u
 
 export const DEMO_ACCOUNT_LOCKED_MESSAGE =
   "The demo account's password and email can't be changed."
+
+export const DEMO_TESTS_LOCKED_MESSAGE = "Prompt tests are read-only in the demo account."

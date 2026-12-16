@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { requireSession } from "@/lib/dal"
 import { listPrompts, listCategories, searchPromptsSemantic } from "@/lib/queries/prompts"
+import { FRAMEWORK_LIST, isFrameworkId } from "@/lib/frameworks"
 import { PromptCard } from "@/components/prompts/PromptCard"
 import { ExportMenu } from "@/components/export/ExportMenu"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -17,11 +18,12 @@ import {
 export default async function PromptsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; sort?: string }>
+  searchParams: Promise<{ q?: string; category?: string; framework?: string; sort?: string }>
 }) {
-  const { q, category, sort } = await searchParams
+  const { q, category, framework: frameworkParam, sort } = await searchParams
   const user = await requireSession()
   const categoryId = category && category !== "all" ? category : undefined
+  const framework = isFrameworkId(frameworkParam) ? frameworkParam : undefined
   const trimmedQuery = q?.trim()
 
   const categories = await listCategories()
@@ -31,17 +33,17 @@ export default async function PromptsPage({
 
   if (trimmedQuery) {
     try {
-      const result = await searchPromptsSemantic({ userId: user.id, query: trimmedQuery, categoryId })
+      const result = await searchPromptsSemantic({ userId: user.id, query: trimmedQuery, categoryId, framework })
       prompts = result.prompts
       usedSemanticSearch = true
     } catch {
       // No OPENAI_API_KEY, or the embedding call failed — degrade to keyword search
       // rather than break the page.
-      const result = await listPrompts({ userId: user.id, search: trimmedQuery, categoryId })
+      const result = await listPrompts({ userId: user.id, search: trimmedQuery, categoryId, framework })
       prompts = result.prompts
     }
   } else {
-    const result = await listPrompts({ userId: user.id, categoryId })
+    const result = await listPrompts({ userId: user.id, categoryId, framework })
     prompts = result.prompts
   }
 
@@ -85,6 +87,26 @@ export default async function PromptsPage({
             {categories.map((c) => (
               <SelectItem key={c.id} value={c.id}>
                 {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          name="framework"
+          items={[
+            { value: "all", label: "All frameworks" },
+            ...FRAMEWORK_LIST.map((f) => ({ value: f.id, label: f.name })),
+          ]}
+          defaultValue={framework ?? "all"}
+        >
+          <SelectTrigger className="w-44" aria-label="Framework">
+            <SelectValue placeholder="All frameworks" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All frameworks</SelectItem>
+            {FRAMEWORK_LIST.map((f) => (
+              <SelectItem key={f.id} value={f.id}>
+                {f.name}
               </SelectItem>
             ))}
           </SelectContent>

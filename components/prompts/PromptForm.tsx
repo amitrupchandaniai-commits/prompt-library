@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { FrameworkFields } from "@/components/prompts/FrameworkFields"
 import { DIFFICULTIES } from "@/lib/validations/prompt"
 import type { PromptFormState } from "@/app/(app)/prompts/actions"
 
@@ -41,6 +42,8 @@ export function PromptForm({
     instructions?: string
     notes?: string
     tags?: string[]
+    framework?: string | null
+    frameworkParts?: unknown
   }
   submitLabel: string
 }) {
@@ -180,6 +183,13 @@ export function PromptForm({
             name="tags"
             placeholder="comma, separated, tags"
             defaultValue={defaultValues?.tags?.join(", ")}
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <FrameworkFields
+            defaultFramework={defaultValues?.framework}
+            defaultParts={defaultValues?.frameworkParts}
           />
         </div>
 

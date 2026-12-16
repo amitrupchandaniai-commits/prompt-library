@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useTransition } from "react"
+import { useActionState, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Sparkles, Copy, Save, RotateCcw } from "lucide-react"
@@ -11,6 +11,8 @@ import {
   type ImproverFormState,
 } from "@/app/(app)/prompt-improver/actions"
 import { SCORE_LABELS, overallScore } from "@/lib/validations/prompt-improver"
+import { applySuggestions } from "@/lib/framework-analysis"
+import { FRAMEWORKS } from "@/lib/frameworks"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -35,6 +37,25 @@ export function PromptImproverClient({
   const [state, formAction, pending] = useActionState(improvePrompt, initialState)
   const [isSaving, startSaveTransition] = useTransition()
   const router = useRouter()
+  const [acceptedParts, setAcceptedParts] = useState<ReadonlySet<string>>(new Set())
+  const [saveFramework, setSaveFramework] = useState(true)
+
+  const framework = state?.framework
+  const final =
+    state?.result && framework
+      ? applySuggestions(state.result.improvedPrompt, framework, acceptedParts)
+      : { promptText: state?.result?.improvedPrompt ?? "", parts: {} }
+  const frameworkToSave =
+    framework && saveFramework ? { framework: framework.framework, parts: final.parts } : undefined
+
+  function toggleSuggestion(key: string) {
+    setAcceptedParts((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -123,6 +144,68 @@ export function PromptImproverClient({
             </CardContent>
           </Card>
 
+          {framework && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  Best-fit framework: {FRAMEWORKS[framework.framework].name}
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">{framework.reason}</p>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                {Object.keys(framework.presentParts).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-muted-foreground">Already covered:</span>
+                    {FRAMEWORKS[framework.framework].parts
+                      .filter((p) => framework.presentParts[p.key])
+                      .map((p) => (
+                        <Badge key={p.key} variant="secondary">
+                          {p.label}
+                        </Badge>
+                      ))}
+                  </div>
+                )}
+                {framework.missingParts.length === 0 ? (
+                  <p className="text-muted-foreground">No parts are missing.</p>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="font-medium">Missing parts</p>
+                    {framework.missingParts.map((part) => (
+                      <div key={part.key} className="flex items-start justify-between gap-3 rounded-md border p-3">
+                        <div className="min-w-0">
+                          <p className="font-medium">{part.label}</p>
+                          <p className="whitespace-pre-wrap text-muted-foreground">
+                            {part.suggestion || "No suggestion for this part."}
+                          </p>
+                        </div>
+                        {part.suggestion && (
+                          <Button
+                            variant={acceptedParts.has(part.key) ? "secondary" : "outline"}
+                            size="sm"
+                            className="shrink-0"
+                            aria-label={`${acceptedParts.has(part.key) ? "Remove" : "Add"} ${part.label}`}
+                            onClick={() => toggleSuggestion(part.key)}
+                          >
+                            {acceptedParts.has(part.key) ? "Remove" : "Add to prompt"}
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="accent-primary"
+                    checked={saveFramework}
+                    onChange={(e) => setSaveFramework(e.target.checked)}
+                  />
+                  Save {FRAMEWORKS[framework.framework].name} as this prompt&apos;s framework
+                </label>
+              </CardContent>
+            </Card>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Card>
               <CardHeader>
@@ -144,7 +227,7 @@ export function PromptImproverClient({
               </CardHeader>
               <CardContent>
                 <pre className="max-h-80 overflow-auto rounded-md bg-muted/60 p-3 font-mono text-xs whitespace-pre-wrap">
-                  {state.result.improvedPrompt}
+                  {final.promptText}
                 </pre>
               </CardContent>
             </Card>
@@ -163,7 +246,7 @@ export function PromptImproverClient({
             <Button
               variant="outline"
               onClick={async () => {
-                await navigator.clipboard.writeText(state.result!.improvedPrompt)
+                await navigator.clipboard.writeText(final.promptText)
                 toast.success("Improved prompt copied to clipboard")
               }}
             >
@@ -176,13 +259,14 @@ export function PromptImproverClient({
                 startSaveTransition(async () => {
                   try {
                     if (promptId) {
-                      await applyImprovementToPrompt(promptId, state.result!.improvedPrompt)
+                      await applyImprovementToPrompt(promptId, final.promptText, frameworkToSave)
                       toast.success("Prompt updated — original preserved in version history")
                       router.push(`/prompts/${promptId}`)
                     } else {
                       const { id } = await saveImprovedAsNewPrompt(
                         state.originalPromptText ?? "",
-                        state.result!.improvedPrompt
+                        final.promptText,
+                        frameworkToSave
                       )
                       router.push(`/prompts/${id}`)
                     }

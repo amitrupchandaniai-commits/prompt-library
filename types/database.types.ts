@@ -401,6 +401,164 @@ export type Database = {
           },
         ]
       }
+      prompt_test_cases: {
+        Row: {
+          banned_content: string[]
+          created_at: string
+          expected_points: string[]
+          format_rules: string[]
+          id: string
+          input_text: string | null
+          input_values: Json
+          name: string
+          prompt_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          banned_content?: string[]
+          created_at?: string
+          expected_points?: string[]
+          format_rules?: string[]
+          id?: string
+          input_text?: string | null
+          input_values?: Json
+          name: string
+          prompt_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          banned_content?: string[]
+          created_at?: string
+          expected_points?: string[]
+          format_rules?: string[]
+          id?: string
+          input_text?: string | null
+          input_values?: Json
+          name?: string
+          prompt_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_test_cases_prompt_id_fkey"
+            columns: ["prompt_id"]
+            isOneToOne: false
+            referencedRelation: "prompts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_test_results: {
+        Row: {
+          case_snapshot: Json
+          cost_usd: number
+          created_at: string
+          error: string | null
+          id: string
+          latency_ms: number
+          output: string | null
+          reason: string | null
+          run_id: string
+          score: number | null
+          test_case_id: string | null
+        }
+        Insert: {
+          case_snapshot: Json
+          cost_usd?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          latency_ms?: number
+          output?: string | null
+          reason?: string | null
+          run_id: string
+          score?: number | null
+          test_case_id?: string | null
+        }
+        Update: {
+          case_snapshot?: Json
+          cost_usd?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          latency_ms?: number
+          output?: string | null
+          reason?: string | null
+          run_id?: string
+          score?: number | null
+          test_case_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_test_results_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_test_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompt_test_results_test_case_id_fkey"
+            columns: ["test_case_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_test_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_test_runs: {
+        Row: {
+          created_at: string
+          grader_model: string
+          id: string
+          model: string
+          prompt_id: string
+          prompt_version_id: string
+          provider: string
+          user_id: string
+          version_number: number
+        }
+        Insert: {
+          created_at?: string
+          grader_model: string
+          id?: string
+          model: string
+          prompt_id: string
+          prompt_version_id: string
+          provider: string
+          user_id: string
+          version_number: number
+        }
+        Update: {
+          created_at?: string
+          grader_model?: string
+          id?: string
+          model?: string
+          prompt_id?: string
+          prompt_version_id?: string
+          provider?: string
+          user_id?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_test_runs_prompt_id_fkey"
+            columns: ["prompt_id"]
+            isOneToOne: false
+            referencedRelation: "prompts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompt_test_runs_prompt_version_id_fkey"
+            columns: ["prompt_version_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prompt_versions: {
         Row: {
           change_source: string
@@ -455,6 +613,8 @@ export type Database = {
           example_input: string | null
           example_output: string | null
           favorite_count: number
+          framework: string | null
+          framework_parts: Json
           gallery_prompt_id: string | null
           google_drive_file_id: string | null
           google_sheet_row_id: string | null
@@ -509,6 +669,8 @@ export type Database = {
           example_input?: string | null
           example_output?: string | null
           favorite_count?: number
+          framework?: string | null
+          framework_parts?: Json
           gallery_prompt_id?: string | null
           google_drive_file_id?: string | null
           google_sheet_row_id?: string | null
@@ -563,6 +725,8 @@ export type Database = {
           example_input?: string | null
           example_output?: string | null
           favorite_count?: number
+          framework?: string | null
+          framework_parts?: Json
           gallery_prompt_id?: string | null
           google_drive_file_id?: string | null
           google_sheet_row_id?: string | null
@@ -942,6 +1106,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      is_demo_user: { Args: never; Returns: boolean }
       match_prompts: {
         Args: {
           match_category_id?: string

@@ -15,7 +15,15 @@ import { CopyButton } from "@/components/prompts/CopyButton"
 import { FavoriteButton } from "@/components/prompts/FavoriteButton"
 import { ArchiveDeleteMenu } from "@/components/prompts/ArchiveDeleteMenu"
 import { VersionHistory } from "@/components/prompts/VersionHistory"
+import { PromptTests } from "@/components/prompt-tests/PromptTests"
+import { listTestCases, listTestRuns } from "@/lib/queries/prompt-tests"
+import { cleanParts, FRAMEWORKS, isFrameworkId } from "@/lib/frameworks"
+import { isDemoUser } from "@/lib/demo"
 import { ExportMenu } from "@/components/export/ExportMenu"
+
+// Running a prompt's tests is a Server Action on this page, and up to 10 cases
+// at two AI calls each can take a few minutes.
+export const maxDuration = 300
 
 export default async function PromptDetailPage({
   params,
@@ -25,10 +33,12 @@ export default async function PromptDetailPage({
   const { id } = await params
   const user = await requireSession()
 
-  const [prompt, collections, versions] = await Promise.all([
+  const [prompt, collections, versions, testCases, testRuns] = await Promise.all([
     getPromptById(user.id, id),
     listCollections(user.id),
     listPromptVersions(id),
+    listTestCases(user.id, id),
+    listTestRuns(user.id, id),
   ])
 
   if (!prompt) notFound()
@@ -38,6 +48,8 @@ export default async function PromptDetailPage({
     prompt.prompt_tags
       ?.map((pt: { tags: { name: string } | null }) => pt.tags?.name)
       .filter((name): name is string => Boolean(name)) ?? []
+  const framework = isFrameworkId(prompt.framework) ? FRAMEWORKS[prompt.framework] : null
+  const frameworkParts = framework ? cleanParts(framework.id, prompt.framework_parts) : {}
   const isFavorite = (prompt.favorites?.length ?? 0) > 0
 
   return (
@@ -55,6 +67,7 @@ export default async function PromptDetailPage({
       <div className="flex flex-wrap items-center gap-2">
         {prompt.categories?.name && <Badge variant="secondary">{prompt.categories.name}</Badge>}
         {prompt.difficulty && <Badge variant="outline">{prompt.difficulty}</Badge>}
+        {framework && <Badge variant="outline">{framework.name}</Badge>}
         {tags.map((tag: string) => (
           <Badge key={tag} variant="outline">
             {tag}
@@ -113,7 +126,39 @@ export default async function PromptDetailPage({
 
       <Separator />
 
+      <PromptTests
+        promptId={prompt.id}
+        // Tests run against the saved version, so estimate from its text too.
+        promptText={versions[0]?.prompt_text ?? prompt.prompt_text}
+        currentVersion={versions[0]?.version_number}
+        cases={testCases}
+        runs={testRuns}
+        readOnly={isDemoUser(user)}
+      />
+
       <div className="grid gap-6 sm:grid-cols-2">
+        {framework && Object.keys(frameworkParts).length > 0 && (
+          <Card className="sm:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-base">{framework.name} parts</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="space-y-3 text-sm">
+                {framework.parts
+                  .filter((part) => frameworkParts[part.key])
+                  .map((part) => (
+                    <div key={part.key}>
+                      <dt className="font-medium">{part.label}</dt>
+                      <dd className="whitespace-pre-wrap text-muted-foreground">
+                        {frameworkParts[part.key]}
+                      </dd>
+                    </div>
+                  ))}
+              </dl>
+            </CardContent>
+          </Card>
+        )}
+
         {variables.length > 0 && (
           <Card>
             <CardHeader>

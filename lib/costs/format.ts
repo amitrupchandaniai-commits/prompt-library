@@ -2,6 +2,8 @@ export const FEATURE_LABELS: Record<string, string> = {
   prompt_builder: "Prompt Builder",
   prompt_improver: "Prompt Improver",
   prompt_tester: "Prompt Tester",
+  prompt_test: "Prompt Tests",
+  prompt_test_grader: "Prompt Tests (grader)",
   prompt_scout: "Prompt Scout",
   classification: "Classification",
   trend_detection: "Trend Detection",
@@ -17,6 +19,9 @@ const PROVIDER_LABELS: Record<string, string> = {
 }
 
 const MODEL_LABELS: Record<string, string> = {
+  "claude-opus-5-5": "Claude Opus 5.5",
+  "claude-sonnet-5-5": "Claude Sonnet 5.5",
+  "claude-haiku-5-5": "Claude Haiku 5.5",
   "claude-opus-5": "Claude Opus 5",
   "claude-sonnet-5": "Claude Sonnet 5",
   "claude-haiku-4-5": "Claude Haiku 4.5",

@@ -122,6 +122,15 @@ Single-tenant/admin data — RLS grants full access to any authenticated user of
 
 Not yet added: `google_sheet_row_id` / `drive_report_status` columns (Phase 5).
 
+## Prompt Tests and Frameworks (migration 0021)
+
+- **`prompts.framework`** — nullable, one of `co-star|risen|rtf|crispe`. **`prompts.framework_parts`** — jsonb, one text value per part of that framework.
+- **`prompt_test_cases`** — id, user_id, prompt_id, name, input_values (jsonb, one value per `{{VARIABLE}}`), input_text (added after the prompt), expected_points, banned_content, format_rules, created_at, updated_at. The app allows 10 per prompt.
+- **`prompt_test_runs`** — id, user_id, prompt_id, prompt_version_id, version_number, provider, model, grader_model, created_at.
+- **`prompt_test_results`** — id, run_id, test_case_id (set to null if the case is deleted), case_snapshot (the case as it was tested), output, score (0–10, null if it couldn't be scored), reason, error, cost_usd, latency_ms, created_at.
+
+RLS: users see and write only their own rows. The demo account can read but not write these three tables (`is_demo_user()`); it can still save a framework on a prompt. Runs and results can't be edited or deleted by users, except by deleting the prompt.
+
 ## `ai_usage_log` (Phase 2, active)
 
 id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owner (`user_id`) can select/insert own rows — see `docs/AI_COST_CONTROL.md`.
@@ -142,3 +151,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0010_semantic_search.sql` | `prompts.embedding` column + `match_prompts()` similarity search function (Phase 3) |
 | `0011_prompt_scout.sql` | `sources`, `research_runs`, `research_candidates`, `processed_content` (Phase 4) |
 | `0012_seed_sources.sql` | seeds the 5 verified starter sources |
+| `0021_prompt_tests_and_frameworks.sql` | `prompts.framework` + `framework_parts`, `is_demo_user()`, `prompt_test_cases`, `prompt_test_runs`, `prompt_test_results` |

@@ -9,6 +9,8 @@ are always a deliberate action via the Vercel CLI, never automatic on push.
 - [ ] Any new/changed Supabase migration has been applied to the production
   project via `apply_migration` (or the Supabase CLI) — **before** the code
   that depends on it ships, since Vercel's build doesn't run migrations itself.
+  `0021_prompt_tests_and_frameworks.sql` is one of these: without it the
+  library list and prompt pages fail, because they read its new columns.
 - [ ] If a scheduled Trigger.dev task changed (`trigger/*.ts`), deploy it
   separately: `npx trigger.dev@4.5.16 deploy --env prod --skip-update-check`.
   Ordinary app deploys never touch Trigger.dev.

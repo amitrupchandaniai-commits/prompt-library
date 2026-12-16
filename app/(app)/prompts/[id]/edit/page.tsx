@@ -48,6 +48,8 @@ export default async function EditPromptPage({
           instructions: prompt.instructions ?? undefined,
           notes: prompt.notes ?? undefined,
           tags,
+          framework: prompt.framework,
+          frameworkParts: prompt.framework_parts,
         }}
       />
     </div>
