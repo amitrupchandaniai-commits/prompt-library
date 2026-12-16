@@ -19,3 +19,5 @@ export const DEMO_ACCOUNT_LOCKED_MESSAGE =
   "The demo account's password and email can't be changed."
 
 export const DEMO_TESTS_LOCKED_MESSAGE = "Prompt tests are read-only in the demo account."
+
+export const DEMO_CHAINS_LOCKED_MESSAGE = "Prompt chains are read-only in the demo account."

@@ -153,7 +153,7 @@ RLS: users can read their own tokens except the hash. Only the server writes. `r
 
 ## Uses and Ratings (migration 0026)
 
-- **`prompt_uses`**: user_id, prompt_id or pack_prompt_id, action (`copy`, `run`, `mcp`, `extension`), created_at. The same action on the same prompt within a minute counts once, except runs. `run` means the Prompt Tester; saved test runs don't count, because they aren't real use.
+- **`prompt_uses`**: user_id, prompt_id or pack_prompt_id, action (`copy`, `run`, `mcp`, `extension`), created_at. The same action on the same prompt within a minute counts once, except runs. `run` means the Prompt Tester or a chain; saved test runs don't count, because they aren't real use.
 - **`prompt_votes`**: user_id, prompt_id or pack_prompt_id, is_up, is_current, created_at. On your own prompt each vote rates one result and they add up. On a pack prompt each user has one vote.
 
 Three thumbs down on the current text flag a prompt as needing improvement (`lib/feedback.ts`). Changing the text retires its votes, so an improved prompt starts clean. `prompts.usage_count` is still unused: counting there would change `updated_at` on every copy.
@@ -165,6 +165,16 @@ Pack prompts are edited in the private pack file, not in the app. Improve a flag
 ## `scout_techniques` (migration 0027)
 
 name, name_key (unique), description, example, times_seen, run_id, source_id, source_name, source_url, created_at, last_seen_at. Techniques Prompt Scout found, admin only. A technique that turns up again adds one to `times_seen` instead of a new row. `sources.last_error` holds why the last scan failed, or null.
+
+## Prompt Chains (migration 0028)
+
+- **`prompt_chains`**: user_id, name, description.
+- **`prompt_chain_steps`**: chain_id, position (1–5), prompt_id, input_variable (the `{{VARIABLE}}` the previous answer fills; null means it is added after the prompt). Deleting a prompt sets prompt_id to null, and the chain won't run until another is chosen.
+- **`prompt_chain_test_cases`**, **`prompt_chain_test_runs`**, **`prompt_chain_test_results`**: the same as the prompt test tables, for a whole chain. A run stores `steps`, the exact prompt versions and links it tested. `step_outputs` on a result holds every step's answer; only the last is scored.
+
+A chain has no version table. A trigger numbers each test run: the number goes up when the links or the saved version of any prompt in the chain differ from the last run. `save_prompt_chain()` saves a chain and its steps together.
+
+RLS: users see and write only their own rows, and only their own prompts can be steps. The demo account can read but not write. Runs and results can't be edited or deleted, except by deleting the chain.
 
 ## `ai_usage_log` (Phase 2, active)
 
@@ -193,3 +203,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0025_api_tokens.sql` | `api_tokens`, `api_rate_limits` and the functions that check tokens and search for them |
 | `0026_prompt_feedback.sql` | `prompt_uses`, `prompt_votes` and the functions that record and total them |
 | `0027_scout_techniques.sql` | `scout_techniques`, `sources.last_error` |
+| `0028_prompt_chains.sql` | `prompt_chains`, `prompt_chain_steps`, `prompt_chain_test_cases`, `prompt_chain_test_runs`, `prompt_chain_test_results`, `save_prompt_chain()` |

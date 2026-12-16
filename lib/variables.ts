@@ -24,3 +24,8 @@ export function fillVariables(
     return value && value.trim().length > 0 ? value : fullMatch
   })
 }
+
+/** How many times a variable appears in the text, in any case. `name` is as detectVariables returns it. */
+export function countVariable(promptText: string, name: string): number {
+  return [...promptText.matchAll(VARIABLE_PATTERN)].filter((match) => match[1].toUpperCase() === name).length
+}
