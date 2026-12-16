@@ -43,3 +43,7 @@ A run has at most 10 cases. It doesn't start if its maximum cost is more than wh
 | Claude Opus 5.5 | $0.16 | $0.58 | $1.16 |
 
 Measured figures are one real test case per model (a short customer email) on 2026-12-16, multiplied by 5. Expect them to vary: grading alone cost between $0.004 and $0.014 per case. Longer prompts and answers cost more. Prices are in `lib/ai/pricing.ts`.
+
+## 7. Prompt Tester
+
+The Prompt Tester page offers the same three models. Each selected model makes one call, logged as `prompt_tester` and counted toward the daily cap. As with prompt tests, nothing runs if the maximum cost of the selected models is more than what is left today. The server only accepts models from the list, because a model with no known price would be logged as free.

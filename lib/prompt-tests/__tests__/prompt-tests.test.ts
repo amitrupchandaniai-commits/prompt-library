@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest"
 import { AIOutputError, type AIProvider, type GenerateTextResult } from "@/lib/ai/types"
 import { estimateCostUsd, MODEL_PRICING } from "@/lib/ai/pricing"
 import { GRADER_MODEL, splitLines, TEST_MODELS, TestCaseSchema, type TestCaseInput } from "@/lib/validations/prompt-tests"
-import { GRADER_MAX_TOKENS, maxRunCostUsd, TEST_MAX_TOKENS, upperBoundTokens } from "../cost"
+import { GRADER_MAX_TOKENS, maxRunCostUsd, TEST_MAX_TOKENS } from "../cost"
 import { droppedScores, needsRerun, scoreChanges, scoreMatrix, type TestRun } from "../compare"
 import { buildGraderPrompt, buildTestPrompt, missingVariables } from "../prompts"
+import { upperBoundTokens } from "@/lib/costs/estimate"
 import { forEachLimited, runTestCase } from "../run"
 
 const testCase: TestCaseInput = {
@@ -30,11 +31,13 @@ describe("TestCaseSchema", () => {
 describe("test prompt", () => {
   it("fills variables and appends free-text input", () => {
     expect(buildTestPrompt("Hi {{NAME}}", testCase)).toBe("Hi Sara")
+    expect(buildTestPrompt("Hi {{name}}", testCase)).toBe("Hi Sara")
     expect(buildTestPrompt("Summarise", { inputValues: {}, inputText: "Text" })).toBe("Summarise\n\nInput:\nText")
   })
 
   it("finds variables without a value", () => {
     expect(missingVariables("{{NAME}} {{ORDER}}", testCase)).toEqual(["ORDER"])
+    expect(missingVariables("{{name}} {{order}}", testCase)).toEqual(["ORDER"])
   })
 
   it("gives the grader the prompt, the answer and all three lists", () => {

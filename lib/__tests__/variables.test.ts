@@ -11,8 +11,20 @@ describe("detectVariables", () => {
     expect(detectVariables("Just plain text.")).toEqual([])
   })
 
-  it("ignores lowercase or mixed-case braces", () => {
-    expect(detectVariables("{{lowercase}} and {{Mixed_Case}}")).toEqual([])
+  it("finds lowercase and mixed-case placeholders, named in uppercase", () => {
+    expect(detectVariables("{{lowercase}} and {{ Mixed_Case }} and {{UPPER_1}}")).toEqual([
+      "LOWERCASE",
+      "MIXED_CASE",
+      "UPPER_1",
+    ])
+  })
+
+  it("treats different cases of a name as one variable", () => {
+    expect(detectVariables("{{topic}} {{TOPIC}} {{Topic}}")).toEqual(["TOPIC"])
+  })
+
+  it("ignores placeholders that contain other text", () => {
+    expect(detectVariables("{{audience, e.g. managers}} {{}} {topic}")).toEqual([])
   })
 })
 
@@ -26,8 +38,12 @@ describe("fillVariables", () => {
   })
 
   it("leaves a placeholder untouched when no value is given", () => {
-    const filled = fillVariables("Hi {{NAME}}.", {})
-    expect(filled).toBe("Hi {{NAME}}.")
+    expect(fillVariables("Hi {{NAME}}.", {})).toBe("Hi {{NAME}}.")
+    expect(fillVariables("Hi {{first_name}}.", {})).toBe("Hi {{first_name}}.")
+  })
+
+  it("fills every spelling of a variable from one value", () => {
+    expect(fillVariables("{{topic}}, {{TOPIC}}, {{ Topic }}", { TOPIC: "Kettles" })).toBe("Kettles, Kettles, Kettles")
   })
 
   it("leaves a placeholder untouched when the value is blank", () => {
