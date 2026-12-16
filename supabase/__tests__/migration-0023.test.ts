@@ -26,7 +26,7 @@ beforeAll(async () => {
 afterAll(() => db?.close())
 
 beforeEach(async () => {
-  await db.exec("truncate pack_prompts")
+  await db.exec("truncate pack_prompts cascade")
   await db.query(
     `insert into pack_prompts (pack_id, title, prompt_text, example_input, is_free_sample, example_output, test_score, best_model)
      values ($1, 'locked', 'x', 'A = 1', false, 'locked answer', 9, 'm'), ($1, 'free', 'x', 'A = 1', true, 'free answer', 8, 'm')`,

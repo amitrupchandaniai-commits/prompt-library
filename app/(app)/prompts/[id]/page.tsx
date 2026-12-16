@@ -11,6 +11,9 @@ import { Separator } from "@/components/ui/separator"
 import { UsePromptDialog } from "@/components/prompts/UsePromptDialog"
 import { AddToCollectionMenu } from "@/components/prompts/AddToCollectionMenu"
 import { RatingStars } from "@/components/prompts/RatingStars"
+import { RateResult } from "@/components/prompts/RateResult"
+import { needsImproving, NO_FEEDBACK } from "@/lib/feedback"
+import { getPromptFeedback } from "@/lib/queries/feedback"
 import { CopyButton } from "@/components/prompts/CopyButton"
 import { FavoriteButton } from "@/components/prompts/FavoriteButton"
 import { ArchiveDeleteMenu } from "@/components/prompts/ArchiveDeleteMenu"
@@ -35,17 +38,20 @@ export default async function PromptDetailPage({
   const { id } = await params
   const user = await requireSession()
 
-  const [prompt, collections, versions, testCases, testRuns, answerCosts] = await Promise.all([
+  const [prompt, collections, versions, testCases, testRuns, answerCosts, allFeedback] = await Promise.all([
     getPromptById(user.id, id),
     listCollections(user.id),
     listPromptVersions(id),
     listTestCases(user.id, id),
     listTestRuns(user.id, id),
     listAnswerCosts(user.id, id),
+    getPromptFeedback(),
   ])
 
   if (!prompt) notFound()
 
+  const feedback = allFeedback.get(prompt.id) ?? NO_FEEDBACK
+  const isFlagged = needsImproving(feedback)
   const variables = detectVariables(prompt.prompt_text)
   const tags =
     prompt.prompt_tags
@@ -77,13 +83,14 @@ export default async function PromptDetailPage({
             {tag}
           </Badge>
         ))}
+        {isFlagged && <Badge variant="destructive">Needs improving</Badge>}
         {prompt.is_archived && <Badge variant="destructive">Archived</Badge>}
       </div>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Prompt</CardTitle>
-          <CopyButton text={prompt.prompt_text} />
+          <CopyButton text={prompt.prompt_text} libraryId={`prompt:${prompt.id}`} />
         </CardHeader>
         <CardContent>
           <pre className="max-h-[32rem] overflow-auto rounded-md bg-muted/60 p-4 font-mono text-sm whitespace-pre-wrap">
@@ -93,7 +100,7 @@ export default async function PromptDetailPage({
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        <UsePromptDialog promptText={prompt.prompt_text} variables={variables} />
+        <UsePromptDialog promptText={prompt.prompt_text} variables={variables} libraryId={`prompt:${prompt.id}`} />
         <Link
           href={`/prompts/${prompt.id}/edit`}
           className={buttonVariants({ variant: "outline" })}
@@ -111,7 +118,7 @@ export default async function PromptDetailPage({
         />
         <Link
           href={`/prompt-improver?promptId=${prompt.id}`}
-          className={buttonVariants({ variant: "outline" })}
+          className={buttonVariants({ variant: isFlagged ? "default" : "outline" })}
         >
           Improve with AI
         </Link>
@@ -126,6 +133,13 @@ export default async function PromptDetailPage({
         </Link>
         <ExportMenu scope="prompt" id={prompt.id} />
         <ArchiveDeleteMenu promptId={prompt.id} isArchived={prompt.is_archived} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        {!isDemoUser(user) && <RateResult libraryId={`prompt:${prompt.id}`} totals={feedback} />}
+        <span className="text-muted-foreground">
+          {feedback.uses === 0 ? "Not used yet" : `Used ${feedback.uses === 1 ? "once" : `${feedback.uses} times`}`}
+        </span>
       </div>
 
       <Separator />

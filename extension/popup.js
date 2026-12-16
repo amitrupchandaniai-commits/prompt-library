@@ -96,6 +96,9 @@ async function openPrompt(id) {
   $("variables").querySelector("input")?.focus()
 }
 
+// Lets the library show which prompts are really used. Never gets in the way.
+const recordUse = () => callApi(`/api/library/${encodeURIComponent(prompt.id)}`, token, "POST").catch(() => {})
+
 const filledText = () => fillVariables(prompt.text, values)
 
 $("connect").addEventListener("submit", async (event) => {
@@ -129,8 +132,11 @@ $("prompt").addEventListener("submit", async (event) => {
       func: insertIntoPage,
       args: [filledText()],
     })
-    if (result) window.close()
-    else say("Click in a text box on the page first, or use Copy.", true)
+    if (result) {
+      // The request would be dropped if the popup closed first.
+      await Promise.race([recordUse(), new Promise((done) => setTimeout(done, 1500))])
+      window.close()
+    } else say("Click in a text box on the page first, or use Copy.", true)
   } catch {
     // Chrome doesn't allow extensions on its own pages, the Web Store or PDFs.
     say("Prompts can't be inserted on this page. Use Copy instead.", true)
@@ -140,6 +146,7 @@ $("prompt").addEventListener("submit", async (event) => {
 $("copy").addEventListener("click", async () => {
   await navigator.clipboard.writeText(filledText())
   say("Copied.")
+  recordUse()
 })
 
 function start() {

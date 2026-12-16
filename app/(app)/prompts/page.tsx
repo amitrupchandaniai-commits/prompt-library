@@ -2,6 +2,8 @@ import Link from "next/link"
 import { requireSession } from "@/lib/dal"
 import { listPrompts, listCategories, searchPromptsSemantic } from "@/lib/queries/prompts"
 import { FRAMEWORK_LIST, isFrameworkId } from "@/lib/frameworks"
+import { needsImproving } from "@/lib/feedback"
+import { getPromptFeedback } from "@/lib/queries/feedback"
 import { PromptCard } from "@/components/prompts/PromptCard"
 import { ExportMenu } from "@/components/export/ExportMenu"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -18,15 +20,16 @@ import {
 export default async function PromptsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; framework?: string; sort?: string }>
+  searchParams: Promise<{ q?: string; category?: string; framework?: string; sort?: string; show?: string }>
 }) {
-  const { q, category, framework: frameworkParam, sort } = await searchParams
+  const { q, category, framework: frameworkParam, sort, show } = await searchParams
   const user = await requireSession()
   const categoryId = category && category !== "all" ? category : undefined
   const framework = isFrameworkId(frameworkParam) ? frameworkParam : undefined
   const trimmedQuery = q?.trim()
 
-  const categories = await listCategories()
+  const [categories, feedback] = await Promise.all([listCategories(), getPromptFeedback()])
+  const onlyFlagged = show === "needs-improving"
 
   let prompts: Awaited<ReturnType<typeof listPrompts>>["prompts"] = []
   let usedSemanticSearch = false
@@ -47,7 +50,8 @@ export default async function PromptsPage({
     prompts = result.prompts
   }
 
-  const sorted = [...prompts]
+  const flagged = prompts.filter((p) => needsImproving(feedback.get(p.id)))
+  const sorted = onlyFlagged ? flagged : [...prompts]
   if (sort === "top-rated") {
     sorted.sort((a, b) => (b.user_rating ?? 0) - (a.user_rating ?? 0))
   }
@@ -117,6 +121,23 @@ export default async function PromptsPage({
         {usedSemanticSearch && <Badge variant="outline">Semantic search</Badge>}
       </form>
 
+      {onlyFlagged ? (
+        <p className="text-sm">
+          Showing prompts that need improving.{" "}
+          <Link href="/prompts" className="underline underline-offset-4">
+            Show all
+          </Link>
+        </p>
+      ) : (
+        flagged.length > 0 && (
+          <p className="text-sm">
+            <Link href="/prompts?show=needs-improving" className="underline underline-offset-4">
+              {flagged.length === 1 ? "1 prompt needs improving" : `${flagged.length} prompts need improving`}
+            </Link>
+          </p>
+        )
+      )}
+
       {sorted.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No prompts match your filters yet.{" "}
@@ -128,7 +149,7 @@ export default async function PromptsPage({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sorted.map((prompt) => (
-            <PromptCard key={prompt.id} prompt={prompt} />
+            <PromptCard key={prompt.id} prompt={prompt} isFlagged={needsImproving(feedback.get(prompt.id))} />
           ))}
         </div>
       )}

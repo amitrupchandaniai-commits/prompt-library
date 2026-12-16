@@ -13,10 +13,11 @@ export function fillVariables(text, values) {
 }
 
 /** Calls the site's API. Throws an Error with a message that can be shown as it is. */
-export async function callApi(path, token) {
+export async function callApi(path, token, method = "GET") {
   let response
   try {
     response = await fetch(SITE + path, {
+      method,
       headers: { Authorization: `Bearer ${token}` },
       credentials: "omit",
       cache: "no-store",

@@ -151,6 +151,17 @@ Pack prompt text is never stored in this repository. See `docs/PACKS_AND_BILLING
 
 RLS: users can read their own tokens except the hash. Only the server writes. `readable_prompts()` and `search_readable_prompts()` return what a given user can read and can only be called by the server. `user_can_read_pack_section()` is the single rule for pack access, shared with the website's policies. See `docs/CONNECT_OTHER_TOOLS.md`.
 
+## Uses and Ratings (migration 0026)
+
+- **`prompt_uses`**: user_id, prompt_id or pack_prompt_id, action (`copy`, `run`, `mcp`, `extension`), created_at. The same action on the same prompt within a minute counts once, except runs. `run` means the Prompt Tester; saved test runs don't count, because they aren't real use.
+- **`prompt_votes`**: user_id, prompt_id or pack_prompt_id, is_up, is_current, created_at. On your own prompt each vote rates one result and they add up. On a pack prompt each user has one vote.
+
+Three thumbs down on the current text flag a prompt as needing improvement (`lib/feedback.ts`). Changing the text retires its votes, so an improved prompt starts clean. `prompts.usage_count` is still unused: counting there would change `updated_at` on every copy.
+
+RLS: users read their own rows; only the server writes, and nothing the demo account does is recorded. Totals come from `prompt_feedback()` (your own prompts) and `pack_prompt_feedback()` (admin only).
+
+Pack prompts are edited in the private pack file, not in the app. Improve a flagged one with Prompt Improver, copy the result into the file and run `load-pack` again.
+
 ## `ai_usage_log` (Phase 2, active)
 
 id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owners can read their own rows; only the server writes them. See `docs/AI_COST_CONTROL.md`. `prompt_id` (nullable, migration 0024) links Prompt Tester and prompt test calls to the library prompt they were for.
@@ -176,3 +187,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0023_pack_prompt_tests.sql` | `example_output`, `test_score` and `best_model` on `pack_prompts` |
 | `0024_usage_by_prompt.sql` | `ai_usage_log.prompt_id`, filled in for past prompt test answers |
 | `0025_api_tokens.sql` | `api_tokens`, `api_rate_limits` and the functions that check tokens and search for them |
+| `0026_prompt_feedback.sql` | `prompt_uses`, `prompt_votes` and the functions that record and total them |

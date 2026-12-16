@@ -1,6 +1,6 @@
 # Use the library in other tools
 
-An access token lets another tool search and read a user's own prompts and the pack prompts they've unlocked. It can't change anything.
+An access token lets another tool search and read a user's own prompts and the pack prompts they've unlocked. It can't change the library. Reading a prompt through MCP, or inserting one with the extension, counts as a use.
 
 ## Connect
 
@@ -19,7 +19,7 @@ In Claude Team and Enterprise, an owner enters one key for everyone. That would 
 ## How it works
 
 - **MCP server:** `app/api/mcp/route.ts`, stateless, with two read-only tools: `search_prompts` and `get_prompt`.
-- **Extension API:** `GET /api/library?q=` and `GET /api/library/<id>`.
+- **Extension API:** `GET /api/library?q=`, `GET /api/library/<id>`, and `POST /api/library/<id>` to count a use.
 - **Access:** these routes have no session, so `proxy.ts` skips them and `lib/api/tokens.ts` checks the token. Database functions (migration 0025) then return only what that user can read. Pack prompts use the same rule as the website.
 - **Tokens:** 256 random bits, stored as a SHA-256 hash. Up to 10 per user, none for the demo account. Revoking deletes the token, so the next request fails.
 - **Rate limit:** 60 requests a minute per user, across all their tokens. Over that, the answer is 429 with `Retry-After`.

@@ -2,6 +2,7 @@ import "server-only"
 import { McpServer } from "@modelcontextprotocol/server"
 import * as z from "zod"
 import { getLibraryPrompt, searchLibrary } from "./library"
+import { recordPromptUse } from "./uses"
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 
@@ -51,7 +52,9 @@ export function createLibraryMcpServer(userId: string): McpServer {
     async ({ id }) => {
       try {
         const prompt = await getLibraryPrompt(userId, id)
-        return prompt ? json(prompt) : failed("There's no prompt with that id in this library.")
+        if (!prompt) return failed("There's no prompt with that id in this library.")
+        await recordPromptUse(userId, id, "mcp")
+        return json(prompt)
       } catch (err) {
         console.error("MCP get_prompt failed", err)
         return failed("Couldn't read the prompt. Please try again.")
