@@ -1,16 +1,18 @@
 import "server-only"
 import { createClient } from "@/lib/supabase/server"
 import { generateEmbedding } from "@/lib/ai/embeddings"
+import type { FrameworkId } from "@/lib/frameworks"
 
 export type PromptListItem = Awaited<ReturnType<typeof listPrompts>>["prompts"][number]
 
 const PROMPT_LIST_SELECT =
-  "id, title, description, slug, prompt_text, category_id, is_archived, user_rating, is_favorite:favorites(user_id), created_at, updated_at, categories(name, slug), prompt_tags(tags(id, name))"
+  "id, title, description, slug, prompt_text, category_id, framework, is_archived, user_rating, is_favorite:favorites(user_id), created_at, updated_at, categories(name, slug), prompt_tags(tags(id, name))"
 
 export async function listPrompts(opts: {
   userId: string
   search?: string
   categoryId?: string
+  framework?: FrameworkId
   favoritesOnly?: boolean
   includeArchived?: boolean
 }) {
@@ -28,6 +30,10 @@ export async function listPrompts(opts: {
 
   if (opts.categoryId) {
     query = query.eq("category_id", opts.categoryId)
+  }
+
+  if (opts.framework) {
+    query = query.eq("framework", opts.framework)
   }
 
   if (opts.search && opts.search.trim().length > 0) {
@@ -61,6 +67,7 @@ export async function searchPromptsSemantic(opts: {
   userId: string
   query: string
   categoryId?: string
+  framework?: FrameworkId
   favoritesOnly?: boolean
   limit?: number
 }) {
@@ -71,7 +78,8 @@ export async function searchPromptsSemantic(opts: {
     query_embedding: queryEmbedding,
     match_user_id: opts.userId,
     match_category_id: opts.categoryId || undefined,
-    match_count: opts.limit ?? 50,
+    // The framework filter is applied below, after matching, so look further down the list.
+    match_count: opts.limit ?? (opts.framework ? 200 : 50),
   })
 
   if (matchError) throw matchError
@@ -79,7 +87,7 @@ export async function searchPromptsSemantic(opts: {
 
   const similarityById = new Map(matches.map((m) => [m.id, m.similarity]))
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("prompts")
     .select(PROMPT_LIST_SELECT)
     .eq("user_id", opts.userId)
@@ -87,7 +95,9 @@ export async function searchPromptsSemantic(opts: {
       "id",
       matches.map((m) => m.id)
     )
+  if (opts.framework) query = query.eq("framework", opts.framework)
 
+  const { data, error } = await query
   if (error) throw error
 
   let prompts = (data ?? []).sort(

@@ -1,4 +1,5 @@
 import * as z from "zod"
+import { FrameworkAnalysisSchema } from "@/lib/framework-analysis"
 
 export const ImproverInputSchema = z.object({
   promptText: z.string().trim().min(1, "Paste a prompt to analyze"),
@@ -28,6 +29,7 @@ export const ImproverOutputSchema = z.object({
       "The rewritten prompt — must preserve the original's intent and goal exactly, only improving clarity, structure, specificity, constraints, and output definition"
     ),
   explanation: z.string().describe("A short explanation of what changed and why"),
+  frameworkAnalysis: FrameworkAnalysisSchema,
 })
 
 export type ImproverOutput = z.infer<typeof ImproverOutputSchema>

@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk"
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
+import { AIOutputError } from "./types"
 import type {
   AIProvider,
   GenerateStructuredParams,
@@ -31,24 +32,42 @@ export class AnthropicProvider implements AIProvider {
   ): Promise<GenerateStructuredResult<T>> {
     const start = Date.now()
 
-    const response = await this.client.messages.parse({
+    // create() rather than parse(): parse() throws on malformed output before
+    // the caller can see `usage`, so the tokens spent would go unlogged.
+    const format = zodOutputFormat(params.schema)
+    const response = await this.client.messages.create({
       model: this.model,
       max_tokens: params.maxTokens ?? 4096,
       system: params.system,
       messages: [{ role: "user", content: params.prompt }],
-      output_config: {
-        format: zodOutputFormat(params.schema),
-      },
+      output_config: { format, effort: params.effort },
     })
 
     const latencyMs = Date.now() - start
 
-    if (!response.parsed_output) {
-      throw new Error("Anthropic returned a response that didn't match the expected schema")
+    const usage = {
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+      latencyMs,
+    }
+    const text = response.content
+      .filter((block): block is Anthropic.TextBlock => block.type === "text")
+      .map((block) => block.text)
+      .join("")
+
+    let data: T
+    try {
+      data = format.parse(text)
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err)
+      throw new AIOutputError(
+        `Failed to parse structured output (stop reason: ${response.stop_reason}): ${detail}`,
+        usage
+      )
     }
 
     return {
-      data: response.parsed_output,
+      data,
       provider: "anthropic",
       model: this.model,
       inputTokens: response.usage.input_tokens,
@@ -65,6 +84,7 @@ export class AnthropicProvider implements AIProvider {
       max_tokens: params.maxTokens ?? 4096,
       system: params.system,
       messages: [{ role: "user", content: params.prompt }],
+      output_config: params.effort ? { effort: params.effort } : undefined,
     })
 
     const latencyMs = Date.now() - start
@@ -75,6 +95,10 @@ export class AnthropicProvider implements AIProvider {
 
     return {
       text,
+      stopReason:
+        response.stop_reason === "max_tokens" || response.stop_reason === "refusal"
+          ? response.stop_reason
+          : "complete",
       provider: "anthropic",
       model: this.model,
       inputTokens: response.usage.input_tokens,

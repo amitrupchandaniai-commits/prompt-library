@@ -69,8 +69,16 @@ export class OpenAIProvider implements AIProvider {
 
     const latencyMs = Date.now() - start
 
+    const choice = completion.choices[0]
+
     return {
-      text: completion.choices[0]?.message.content ?? "",
+      text: choice?.message.content ?? "",
+      stopReason:
+        choice?.finish_reason === "length"
+          ? "max_tokens"
+          : choice?.message.refusal || choice?.finish_reason === "content_filter"
+            ? "refusal"
+            : "complete",
       provider: "openai",
       model: this.model,
       inputTokens: completion.usage?.prompt_tokens ?? 0,

@@ -29,3 +29,17 @@ All derived from `ai_usage_log` — no separate ledger to keep in sync.
 ## 5. Provider Pricing
 
 Per-model input/output token pricing is kept in a small config map (`lib/ai/pricing.ts`, added in Phase 2) rather than hardcoded per call site, so a price change or new model is a one-line update. Costs are computed at call time from actual token usage returned by the provider API, not estimated from text length.
+
+## 6. Prompt Tests
+
+Each test case makes two AI calls: the chosen model answers the prompt (`prompt_test`), then Claude Sonnet 5.5 grades the answer (`prompt_test_grader`). Both are logged in `ai_usage_log` and count toward the daily cap.
+
+A run has at most 10 cases. It doesn't start if its maximum cost is more than what is left of today's cap. The maximum assumes every call uses its full output limit, so real runs cost much less.
+
+| Model tested | Measured, 5 cases | Maximum, 5 cases | Maximum, 10 cases |
+|---|---|---|---|
+| Claude Haiku 5.5 | $0.07 | $0.17 | $0.33 |
+| Claude Sonnet 5.5 | $0.04 | $0.37 | $0.74 |
+| Claude Opus 5.5 | $0.16 | $0.58 | $1.16 |
+
+Measured figures are one real test case per model (a short customer email) on 2026-12-16, multiplied by 5. Expect them to vary: grading alone cost between $0.004 and $0.014 per case. Longer prompts and answers cost more. Prices are in `lib/ai/pricing.ts`.

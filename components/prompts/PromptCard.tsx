@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { toggleFavorite } from "@/app/(app)/prompts/actions"
+import { FRAMEWORKS, isFrameworkId } from "@/lib/frameworks"
 import type { PromptListItem } from "@/lib/queries/prompts"
 
 export function PromptCard({ prompt }: { prompt: PromptListItem }) {
@@ -46,6 +47,9 @@ export function PromptCard({ prompt }: { prompt: PromptListItem }) {
         <div className="flex flex-wrap gap-1.5">
           {prompt.categories?.name && (
             <Badge variant="secondary">{prompt.categories.name}</Badge>
+          )}
+          {isFrameworkId(prompt.framework) && (
+            <Badge variant="outline">{FRAMEWORKS[prompt.framework].name}</Badge>
           )}
           {tags.slice(0, 3).map((tag) => (
             <Badge key={tag} variant="outline">

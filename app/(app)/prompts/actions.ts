@@ -12,6 +12,7 @@ import { embedPrompt, embeddableContent } from "@/lib/ai/embed-prompt"
 import { exportToDrive } from "@/lib/export/drive"
 import type { ExportFormat, ExportScope } from "@/lib/export/types"
 import { syncTags } from "@/lib/prompts/sync-tags"
+import { readFrameworkForm } from "@/lib/frameworks"
 
 export type PromptFormState = {
   error?: string
@@ -67,6 +68,9 @@ export async function createPrompt(
     return { fieldErrors: parsed.error.flatten().fieldErrors }
   }
 
+  const { selection: framework, error: frameworkError } = readFrameworkForm(formData)
+  if (frameworkError) return { error: frameworkError }
+
   const supabase = await createClient()
   const data = parsed.data
   const baseSlug = slugify(data.title) || "prompt"
@@ -106,6 +110,8 @@ export async function createPrompt(
       example_output: data.exampleOutput || null,
       instructions: data.instructions || null,
       notes: data.notes || null,
+      framework: framework?.framework ?? null,
+      framework_parts: framework?.parts ?? {},
     })
     .select("id")
     .single()
@@ -155,6 +161,9 @@ export async function updatePrompt(
     return { fieldErrors: parsed.error.flatten().fieldErrors }
   }
 
+  const { selection: framework, error: frameworkError } = readFrameworkForm(formData)
+  if (frameworkError) return { error: frameworkError }
+
   const supabase = await createClient()
   const data = parsed.data
 
@@ -187,6 +196,8 @@ export async function updatePrompt(
       example_output: data.exampleOutput || null,
       instructions: data.instructions || null,
       notes: data.notes || null,
+      framework: framework?.framework ?? null,
+      framework_parts: framework?.parts ?? {},
     })
     .eq("id", promptId)
     .eq("user_id", user.id)
