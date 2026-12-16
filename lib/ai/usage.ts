@@ -9,7 +9,7 @@ import type { AIProviderName } from "./types"
  *
  * Always writes through the service-role client: ai_usage_log is server-write
  * only (migration 0020). Users can read their own rows but can never insert,
- * update or delete them, because the daily spend cap (lib/ai/rate-limit.ts) is
+ * update or delete them, because the AI limits (lib/ai/limits.ts) are
  * computed from this table and a client-written row (e.g. a negative cost)
  * would let a user bypass it. Works the same from a Next.js request and from a
  * Trigger.dev job, since neither needs a user session to log.

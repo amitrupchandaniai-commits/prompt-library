@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { DisconnectGoogleButton } from "@/components/settings/DisconnectGoogleButton"
+import { BillingCard } from "@/components/billing/BillingCard"
 import { GoogleReviewSyncToggle } from "@/components/settings/GoogleReviewSyncToggle"
 
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
@@ -53,6 +54,8 @@ export default async function SettingsPage({
           </p>
         </CardContent>
       </Card>
+
+      <BillingCard user={user} />
 
       <Card>
         <CardHeader>

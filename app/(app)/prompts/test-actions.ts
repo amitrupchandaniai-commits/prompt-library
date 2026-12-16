@@ -8,7 +8,7 @@ import { logAuditEvent } from "@/lib/audit"
 import { isDemoUser, DEMO_TESTS_LOCKED_MESSAGE } from "@/lib/demo"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
-import { remainingDailyAiBudgetUsd, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
+import { finishAiRun, startAiRun } from "@/lib/ai/limits"
 import { maxRunCostUsd } from "@/lib/prompt-tests/cost"
 import { missingVariables } from "@/lib/prompt-tests/prompts"
 import { forEachLimited, runTestCase } from "@/lib/prompt-tests/run"
@@ -117,14 +117,8 @@ export async function runPromptTests(promptId: string, model: string): Promise<A
     }
   }
 
-  const remaining = await remainingDailyAiBudgetUsd(supabase, user)
-  if (remaining <= 0) return { error: DAILY_CAP_MESSAGE }
-  const maxCost = maxRunCostUsd(selected.model, version.prompt_text, cases)
-  if (maxCost > remaining) {
-    return {
-      error: `This run could cost up to $${maxCost.toFixed(2)}, but you have $${remaining.toFixed(2)} of today's AI limit left. Choose a cheaper model, remove some test cases, or try again tomorrow.`,
-    }
-  }
+  const aiRun = await startAiRun(user, "prompt_test", maxRunCostUsd(selected.model, version.prompt_text, cases))
+  if (aiRun.error !== undefined) return { error: aiRun.error }
 
   const { data: run, error: runError } = await supabase
     .from("prompt_test_runs")
@@ -139,11 +133,15 @@ export async function runPromptTests(promptId: string, model: string): Promise<A
     })
     .select("id")
     .single()
-  if (runError || !run) return { error: "Couldn't start the run. Please try again." }
+  if (runError || !run) {
+    await finishAiRun(aiRun.runId, false)
+    return { error: "Couldn't start the run. Please try again." }
+  }
 
   const provider = getAIProvider(selected.provider, selected.model)
   const grader = getAIProvider("anthropic", GRADER_MODEL)
   let unsaved = 0
+  let gaveResult = false
 
   // Each result is saved as it finishes, so a timeout keeps what's done.
   await forEachLimited(cases, CONCURRENT_CASES, async ({ id, ...testCase }) => {
@@ -155,6 +153,7 @@ export async function runPromptTests(promptId: string, model: string): Promise<A
       grader,
       log: logAiUsage,
     })
+    if (outcome.output !== null) gaveResult = true
     const { error } = await supabase.from("prompt_test_results").insert({
       run_id: run.id,
       test_case_id: id,
@@ -171,6 +170,7 @@ export async function runPromptTests(promptId: string, model: string): Promise<A
       unsaved += 1
     }
   })
+  await finishAiRun(aiRun.runId, gaveResult)
 
   await logAuditEvent({
     userId: user.id,

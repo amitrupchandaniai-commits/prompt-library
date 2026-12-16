@@ -1,8 +1,10 @@
+import Link from "next/link"
 import { requireAdmin } from "@/lib/dal"
 import { createServiceClient } from "@/lib/supabase/service"
 import { buildUserStats, type AuthUserSummary } from "@/lib/admin/stats"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { buttonVariants } from "@/components/ui/button"
 
 export default async function AdminPage() {
   await requireAdmin()
@@ -56,9 +58,14 @@ export default async function AdminPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="mt-1 text-muted-foreground">Users and recent activity across the app.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
+          <p className="mt-1 text-muted-foreground">Users and recent activity across the app.</p>
+        </div>
+        <Link href="/admin/codes" className={buttonVariants({ variant: "outline" })}>
+          Unlock codes
+        </Link>
       </div>
 
       <Card>

@@ -9,8 +9,8 @@ are always a deliberate action via the Vercel CLI, never automatic on push.
 - [ ] Any new/changed Supabase migration has been applied to the production
   project via `apply_migration` (or the Supabase CLI) — **before** the code
   that depends on it ships, since Vercel's build doesn't run migrations itself.
-  `0021_prompt_tests_and_frameworks.sql` is one of these: without it the
-  library list and prompt pages fail, because they read its new columns.
+  `0022_packs_and_pro.sql` is one of these: without it every AI feature
+  refuses to run and the packs, pricing and settings pages fail.
 - [ ] If a scheduled Trigger.dev task changed (`trigger/*.ts`), deploy it
   separately: `npx trigger.dev@4.5.16 deploy --env prod --skip-update-check`.
   Ordinary app deploys never touch Trigger.dev.
@@ -37,6 +37,8 @@ Confirm the CLI reports `"status": "ok"` and `"readyState": "READY"`.
 - [ ] Create a prompt, confirm it saves and appears in `/prompts`.
 - [ ] `/explore` loads with gallery content.
 - [ ] `/costs` loads without error.
+- [ ] `/packs`, `/pricing` and `/settings` load, and Settings shows the plan and AI use.
+- [ ] If billing was touched: one test-mode purchase (docs/PACKS_AND_BILLING.md).
 - [ ] If Google Sheets/Drive sync was touched: check `/settings` for the
   connection status.
 

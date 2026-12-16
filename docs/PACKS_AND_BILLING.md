@@ -1,0 +1,96 @@
+# Packs, Pro and billing
+
+## What each person can read
+
+| | Free samples | Core prompts | Workflow kits |
+|---|---|---|---|
+| Any signed-in user, including the demo account | Yes | No | No |
+| Bought or redeemed the core pack | Yes | That pack | No |
+| Bought or redeemed the pack with workflow kits | Yes | That pack | That pack |
+| Pro | Yes | Every published pack | Every published pack |
+
+Row-level security enforces this in the database (migration `0022_packs_and_pro.sql`). The admin has no exception for prompt text: to preview a draft pack, create a one-code batch for it and redeem the code.
+
+Purchases and codes last forever. Pro lasts as long as the subscription.
+
+## Loading a pack
+
+**This repository is public. Never commit pack prompts.** Keep the spreadsheet in `packs-private/`, which git ignores along with every `.xlsx` and `.csv` file.
+
+Columns: `Title` and `Prompt` (required), `Purpose`, `Example input`, `Tip`, `Framework`, `Free sample` (yes/no), `Section` (core/kit, core if blank).
+
+```bash
+# Shows what would change, and changes nothing
+npm run load-pack -- packs-private/my-pack.xlsx --slug my-pack --name "My Pack"
+# Saves it as a draft
+npm run load-pack -- packs-private/my-pack.xlsx --slug my-pack --name "My Pack" --apply
+# Puts it on sale
+npm run load-pack -- packs-private/my-pack.xlsx --slug my-pack --publish --apply
+```
+
+Other options: `--description "..."`, `--core-price 29`, `--kit-price 49` (or `none`), `--unpublish`. It writes to the database named in `.env.local`.
+
+Re-running updates prompts by title and adds new ones. It never deletes. Renaming a title therefore adds a second prompt, so delete the old one in Supabase.
+
+## Stripe setup
+
+Do this in test mode (Stripe also calls it a sandbox) first, then again in live mode.
+
+1. **Product:** create "Prompt Library Pro" with two recurring prices, $12 a month and $99 a year, in USD. Packs need no Stripe product: their prices are in the `packs` table.
+2. **Webhook:** add an endpoint for `https://<your site>/api/stripe/webhook` with these events:
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`
+3. **Customer portal:** open Settings → Billing → Customer portal and save it once. Allow customers to cancel and to update their card. Leave switching plans off.
+4. **Failed payments:** in the billing settings, choose to cancel the subscription when all retries fail.
+
+Then set these in Vercel (Production) and, for local testing, `.env.local`:
+
+| Variable | Value |
+|---|---|
+| `STRIPE_SECRET_KEY` | `sk_test_…`, later `sk_live_…` |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the webhook endpoint |
+| `STRIPE_PRICE_PRO_MONTHLY` | `price_…` for $12 a month |
+| `STRIPE_PRICE_PRO_YEARLY` | `price_…` for $99 a year |
+| `SITE_DAILY_AI_CAP_USD` | e.g. `5` (5 if not set) |
+
+`NEXT_PUBLIC_SITE_URL` and `SUPABASE_SERVICE_ROLE_KEY` must also be set. No publishable key is needed.
+
+## Test mode
+
+With an `sk_test_` key, **only the admin can check out**, and the webhook ignores test payments from anyone else. Other users see "Buying opens soon". Codes work for everyone.
+
+To test locally, use the [Stripe CLI](https://docs.stripe.com/stripe-cli):
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook   # prints the whsec_ to use
+npm run dev
+```
+
+Test card: `4242 4242 4242 4242`, any future date, any CVC. `4000 0000 0000 0341` is accepted at checkout but fails on later charges.
+
+1. Buy a core pack on `/packs/<slug>`. The core prompts unlock, and the kits are offered for the difference.
+2. Open `/pricing`. The credit note shows. Start Pro and check the discount on Stripe's page.
+3. Open `/settings` and choose Manage subscription. Cancel it. Pro stays until the end of the period.
+4. In Stripe, cancel the subscription immediately. Pro ends.
+5. In Stripe, refund the pack. Its prompts lock again.
+6. In Admin → Unlock codes, create a batch. Redeem one code from another account, then try it again: it is refused.
+
+## Going live
+
+1. Vercel's Hobby plan is for non-commercial use only. Move to Vercel Pro first.
+2. Repeat the Stripe setup in live mode and replace all four Stripe variables, then redeploy.
+
+Switching to an `sk_live_` key is what opens checkout to everyone. Test and live records are kept apart: test purchases never count as credit, and test events are ignored.
+
+## Rules worth knowing
+
+- **Credit:** buying a pack through Stripe gives its price off Pro for 30 days. Yearly gets it on the first bill. Monthly spreads it ($29 is $9.67 off for 3 months, $49 is $9.80 off for 5), because more than one bill's worth would be lost. With several packs, the credit is for one: the one that cost most. Each purchase can be used once. Etsy and Gumroad codes don't count.
+- **Kit upgrade:** someone who owns the core pack pays the difference for the kits.
+- **Renewals:** Pro has 3 spare days at the end of each period, in case Stripe's message is late. After a failed renewal it lasts 7 days while Stripe retries.
+- **Pack refunds:** a full refund ends access, a partial one doesn't. If the credit was already used, cancel or adjust the subscription in Stripe yourself.
+- **Pack disputes:** access stops while a dispute is open and returns if you win.
+- **Pro refunds and disputes:** these don't end Pro. Cancel the subscription in Stripe.
+- **Codes:** only a hash is stored, so a batch can be downloaded only once, when it's created.
+
+## If something looks wrong
+
+Stripe's webhook page lists every delivery. A failed one (500) is retried by Stripe, and can be resent by hand. Resending is always safe.

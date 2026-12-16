@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_runs: {
+        Row: {
+          counts_toward_user: boolean
+          created_at: string
+          feature: string
+          finished_at: string | null
+          id: string
+          reserved_usd: number
+          user_id: string
+        }
+        Insert: {
+          counts_toward_user: boolean
+          created_at?: string
+          feature: string
+          finished_at?: string | null
+          id?: string
+          reserved_usd: number
+          user_id: string
+        }
+        Update: {
+          counts_toward_user?: boolean
+          created_at?: string
+          feature?: string
+          finished_at?: string | null
+          id?: string
+          reserved_usd?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_usage_log: {
         Row: {
           cost_usd: number
@@ -179,6 +209,74 @@ export type Database = {
         }
         Relationships: []
       }
+      entitlements: {
+        Row: {
+          created_at: string
+          edition: string
+          expires_at: string | null
+          id: string
+          pack_id: string | null
+          purchase_id: string | null
+          source: string
+          stripe_subscription_id: string | null
+          unlock_code_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          edition?: string
+          expires_at?: string | null
+          id?: string
+          pack_id?: string | null
+          purchase_id?: string | null
+          source: string
+          stripe_subscription_id?: string | null
+          unlock_code_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          edition?: string
+          expires_at?: string | null
+          id?: string
+          pack_id?: string | null
+          purchase_id?: string | null
+          source?: string
+          stripe_subscription_id?: string | null
+          unlock_code_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entitlements_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "packs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entitlements_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: true
+            referencedRelation: "pack_purchases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entitlements_stripe_subscription_id_fkey"
+            columns: ["stripe_subscription_id"]
+            isOneToOne: true
+            referencedRelation: "subscriptions"
+            referencedColumns: ["stripe_subscription_id"]
+          },
+          {
+            foreignKeyName: "entitlements_unlock_code_id_fkey"
+            columns: ["unlock_code_id"]
+            isOneToOne: true
+            referencedRelation: "unlock_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       favorites: {
         Row: {
           created_at: string
@@ -303,6 +401,157 @@ export type Database = {
           token_expiry?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      pack_prompts: {
+        Row: {
+          created_at: string
+          example_input: string | null
+          framework: string | null
+          id: string
+          is_free_sample: boolean
+          pack_id: string
+          position: number
+          prompt_text: string
+          purpose: string | null
+          section: string
+          tip: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          example_input?: string | null
+          framework?: string | null
+          id?: string
+          is_free_sample?: boolean
+          pack_id: string
+          position?: number
+          prompt_text: string
+          purpose?: string | null
+          section?: string
+          tip?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          example_input?: string | null
+          framework?: string | null
+          id?: string
+          is_free_sample?: boolean
+          pack_id?: string
+          position?: number
+          prompt_text?: string
+          purpose?: string | null
+          section?: string
+          tip?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pack_prompts_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pack_purchases: {
+        Row: {
+          amount_cents: number
+          credit_subscription_id: string | null
+          credit_used_at: string | null
+          currency: string
+          edition: string
+          id: string
+          livemode: boolean
+          pack_id: string
+          purchased_at: string
+          status: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id: string | null
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          credit_subscription_id?: string | null
+          credit_used_at?: string | null
+          currency: string
+          edition: string
+          id?: string
+          livemode: boolean
+          pack_id: string
+          purchased_at?: string
+          status?: string
+          stripe_checkout_session_id: string
+          stripe_payment_intent_id?: string | null
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          credit_subscription_id?: string | null
+          credit_used_at?: string | null
+          currency?: string
+          edition?: string
+          id?: string
+          livemode?: boolean
+          pack_id?: string
+          purchased_at?: string
+          status?: string
+          stripe_checkout_session_id?: string
+          stripe_payment_intent_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pack_purchases_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      packs: {
+        Row: {
+          core_price_cents: number
+          created_at: string
+          description: string | null
+          id: string
+          is_published: boolean
+          kit_price_cents: number | null
+          name: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          core_price_cents?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_published?: boolean
+          kit_price_cents?: number | null
+          name: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          core_price_cents?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_published?: boolean
+          kit_price_cents?: number | null
+          name?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1053,6 +1302,84 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_customers: {
+        Row: {
+          created_at: string
+          livemode: boolean
+          stripe_customer_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          livemode: boolean
+          stripe_customer_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          livemode?: boolean
+          stripe_customer_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      stripe_events: {
+        Row: {
+          id: string
+          processed_at: string
+          type: string
+        }
+        Insert: {
+          id: string
+          processed_at?: string
+          type: string
+        }
+        Update: {
+          id?: string
+          processed_at?: string
+          type?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          billing_interval: string
+          cancels_at: string | null
+          created_at: string
+          current_period_end: string
+          livemode: boolean
+          status: string
+          stripe_customer_id: string
+          stripe_subscription_id: string
+          synced_at: string
+          user_id: string
+        }
+        Insert: {
+          billing_interval: string
+          cancels_at?: string | null
+          created_at?: string
+          current_period_end: string
+          livemode: boolean
+          status: string
+          stripe_customer_id: string
+          stripe_subscription_id: string
+          synced_at: string
+          user_id: string
+        }
+        Update: {
+          billing_interval?: string
+          cancels_at?: string | null
+          created_at?: string
+          current_period_end?: string
+          livemode?: boolean
+          status?: string
+          stripe_customer_id?: string
+          stripe_subscription_id?: string
+          synced_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       tags: {
         Row: {
           created_at: string
@@ -1101,11 +1428,115 @@ export type Database = {
         }
         Relationships: []
       }
+      unlock_code_batches: {
+        Row: {
+          channel: string
+          created_at: string
+          created_by: string | null
+          edition: string
+          id: string
+          label: string
+          pack_id: string
+        }
+        Insert: {
+          channel: string
+          created_at?: string
+          created_by?: string | null
+          edition: string
+          id?: string
+          label: string
+          pack_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          created_by?: string | null
+          edition?: string
+          id?: string
+          label?: string
+          pack_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unlock_code_batches_pack_id_fkey"
+            columns: ["pack_id"]
+            isOneToOne: false
+            referencedRelation: "packs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unlock_codes: {
+        Row: {
+          batch_id: string
+          code_hash: string
+          id: string
+          redeemed_at: string | null
+          redeemed_by: string | null
+        }
+        Insert: {
+          batch_id: string
+          code_hash: string
+          id?: string
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+        }
+        Update: {
+          batch_id?: string
+          code_hash?: string
+          id?: string
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "unlock_codes_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "unlock_code_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      ai_usage_since: {
+        Args: {
+          p_since: string
+          p_user_id: string
+        }
+        Returns: {
+          runs: number
+          spent_usd: number
+        }[]
+      }
+      create_unlock_codes: {
+        Args: {
+          p_channel: string
+          p_code_hashes: string[]
+          p_created_by: string
+          p_edition: string
+          p_label: string
+          p_pack_id: string
+        }
+        Returns: string
+      }
+      fulfil_pack_purchase: {
+        Args: {
+          p_amount_cents: number
+          p_currency: string
+          p_edition: string
+          p_livemode: boolean
+          p_pack_id: string
+          p_payment_intent_id: string | null
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       is_demo_user: { Args: never; Returns: boolean }
       match_prompts: {
         Args: {
@@ -1117,6 +1548,68 @@ export type Database = {
         Returns: {
           id: string
           similarity: number
+        }[]
+      }
+      pack_prompt_counts: {
+        Args: never
+        Returns: {
+          pack_id: string
+          section: string
+          total: number
+        }[]
+      }
+      redeem_unlock_code: {
+        Args: {
+          p_code_hash: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      reserve_ai_run: {
+        Args: {
+          p_feature: string
+          p_max_cost: number
+          p_run_limit: number | null
+          p_site_cap: number
+          p_user_cap: number | null
+          p_user_id: string
+          p_user_since: string | null
+        }
+        Returns: Json
+      }
+      set_purchase_status: {
+        Args: {
+          p_payment_intent_id: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      sync_subscription: {
+        Args: {
+          p_access_until: string
+          p_billing_interval: string
+          p_cancels_at: string | null
+          p_current_period_end: string
+          p_customer_id: string
+          p_livemode: boolean
+          p_status: string
+          p_subscription_id: string
+          p_synced_at: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      unlock_code_batch_summary: {
+        Args: never
+        Returns: {
+          channel: string
+          created_at: string
+          edition: string
+          id: string
+          label: string
+          pack_name: string
+          total: number
+          used: number
         }[]
       }
     }

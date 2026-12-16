@@ -20,6 +20,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "scout_candidate.rejected": "Rejected a Prompt Scout candidate",
   "prompt_tests.run": "Ran prompt tests",
   "gallery.saved": "Saved a prompt from the gallery",
+  "pack.code_redeemed": "Unlocked a pack with a code",
+  "unlock_codes.created": "Created unlock codes",
 }
 
 export function actionLabel(action: string): string {
