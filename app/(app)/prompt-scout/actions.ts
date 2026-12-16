@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { runPromptScout, DEFAULT_SCOUT_CONFIG } from "@/lib/scout/pipeline"
 import { publishCandidate } from "@/lib/scout/publish-candidate"
@@ -15,10 +15,10 @@ import { syncReviewColumnsFromSheets } from "@/lib/google/reverse-sync"
 // instead, which is what actually governs a Server Action invoked from it.
 
 export async function startScoutRun(): Promise<{ runId: string }> {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const supabase = await createClient()
 
-  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+  if (!(await isUnderDailyAiCap(supabase, user))) {
     throw new Error(DAILY_CAP_MESSAGE)
   }
 
@@ -37,7 +37,7 @@ export async function startScoutRun(): Promise<{ runId: string }> {
 }
 
 export async function approveCandidate(candidateId: string): Promise<{ promptId: string }> {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const supabase = await createClient()
 
   const result = await publishCandidate(supabase, user.id, candidateId)
@@ -57,7 +57,7 @@ export async function approveCandidate(candidateId: string): Promise<{ promptId:
 }
 
 export async function rejectCandidate(candidateId: string, notes?: string) {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const supabase = await createClient()
 
   await supabase
@@ -82,7 +82,7 @@ export async function rejectCandidate(candidateId: string, notes?: string) {
 }
 
 export async function syncFromSheetsNow(): Promise<{ updated: number; skipped: number }> {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const supabase = await createClient()
   const result = await syncReviewColumnsFromSheets(supabase, user.id)
   revalidatePath("/prompt-scout/queue")

@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { safeRedirect } from "@/lib/safe-redirect"
+import { isDemoUser, DEMO_ACCOUNT_LOCKED_MESSAGE } from "@/lib/demo"
 import {
   SignInSchema,
   SignUpSchema,
@@ -15,20 +17,6 @@ export type AuthFormState = {
   fieldErrors?: Record<string, string[]>
   success?: string
 } | undefined
-
-/**
- * Only ever redirect to a same-origin relative path after sign-in — `next`
- * comes from a query string (an untrusted client-controlled value), so
- * anything else (an absolute URL, or a protocol-relative "//evil.com") would
- * be an open-redirect vector. Falls back to /dashboard for anything unsafe
- * or absent.
- */
-function safeRedirect(next: FormDataEntryValue | null): string {
-  if (typeof next === "string" && next.startsWith("/") && !next.startsWith("//")) {
-    return next
-  }
-  return "/dashboard"
-}
 
 export async function signUp(
   _prevState: AuthFormState,
@@ -176,6 +164,13 @@ export async function updatePassword(
 
   if (!user) {
     return { error: "Your reset link has expired. Please request a new one." }
+  }
+
+  // App-level guard for a friendly message; the hard block is the auth.users
+  // trigger in migration 0020, since a demo visitor could call the Supabase
+  // Auth API directly with their session and skip this action entirely.
+  if (isDemoUser(user)) {
+    return { error: DEMO_ACCOUNT_LOCKED_MESSAGE }
   }
 
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password })

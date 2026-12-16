@@ -56,7 +56,7 @@ export async function improvePrompt(
   const provider = getAIProvider("anthropic")
   const supabase = await createClient()
 
-  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+  if (!(await isUnderDailyAiCap(supabase, user))) {
     return { error: DAILY_CAP_MESSAGE }
   }
 
@@ -75,7 +75,7 @@ export async function improvePrompt(
       maxTokens: 8192,
     })
 
-    await logAiUsage(supabase, {
+    await logAiUsage({
       userId: user.id,
       feature: "prompt_improver",
       provider: result.provider,
@@ -88,7 +88,7 @@ export async function improvePrompt(
     return { result: result.data, originalPromptText: parsed.data.promptText }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error"
-    await logAiUsage(supabase, {
+    await logAiUsage({
       userId: user.id,
       feature: "prompt_improver",
       provider: provider.name,

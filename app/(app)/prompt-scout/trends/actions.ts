@@ -1,13 +1,13 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { detectTrends } from "@/lib/scout/detect-trends"
 import { logAuditEvent } from "@/lib/audit"
 
 export async function runTrendDetectionNow(): Promise<{ trendsFound: number }> {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const supabase = await createClient()
 
   const trends = await detectTrends(supabase, user.id)

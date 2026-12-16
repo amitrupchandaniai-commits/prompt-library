@@ -52,6 +52,11 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Settings", href: "/settings", icon: Settings },
 ]
 
+// Prompt Scout (runs, review queue, trends) and its sources are shared,
+// admin-managed data — the pages enforce this with requireAdmin() and RLS;
+// hiding the links just avoids showing non-admins a dead end.
+const ADMIN_ONLY_HREFS = new Set(["/prompt-scout", "/sources"])
+
 const COMING_SOON_ITEMS: NavItem[] = [
   { label: "Google Sheets", href: "/integrations/sheets", icon: Sheet, comingSoon: true },
   { label: "Google Drive", href: "/integrations/drive", icon: HardDrive, comingSoon: true },
@@ -83,7 +88,7 @@ export function Sidebar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname()
   const items = isAdmin
     ? [...NAV_ITEMS, { label: "Admin", href: "/admin", icon: ShieldCheck }]
-    : NAV_ITEMS
+    : NAV_ITEMS.filter((item) => !ADMIN_ONLY_HREFS.has(item.href))
 
   return (
     <nav className="flex h-full w-60 flex-col gap-0.5 overflow-y-auto border-r bg-sidebar p-3 text-sidebar-foreground">

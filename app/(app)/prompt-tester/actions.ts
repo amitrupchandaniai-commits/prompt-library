@@ -31,7 +31,7 @@ export async function runPromptTest(
 
   const supabase = await createClient()
 
-  if (!(await isUnderDailyAiCap(supabase, user.id))) {
+  if (!(await isUnderDailyAiCap(supabase, user))) {
     throw new Error(DAILY_CAP_MESSAGE)
   }
 
@@ -43,7 +43,7 @@ export async function runPromptTest(
         maxTokens: MAX_TOKENS,
       })
 
-      const cost = await logAiUsage(supabase, {
+      const cost = await logAiUsage({
         userId: user.id,
         feature: "prompt_tester",
         provider: result.provider,
@@ -71,7 +71,7 @@ export async function runPromptTest(
       if (outcome.status === "fulfilled") return outcome.value
 
       const message = outcome.reason instanceof Error ? outcome.reason.message : "Unknown error"
-      await logAiUsage(supabase, {
+      await logAiUsage({
         userId: user.id,
         feature: "prompt_tester",
         provider: selection.provider,

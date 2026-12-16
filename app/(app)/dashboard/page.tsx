@@ -14,7 +14,7 @@ import { buttonVariants } from "@/components/ui/button"
 export default async function DashboardPage() {
   const user = await requireSession()
   const supabase = await createClient()
-  const [stats, recent, topRated, { data: lastRun }, { count: pendingCount }] = await Promise.all([
+  const [stats, recent, topRated, { data: lastRun }, { count: pendingCount }, { data: profile }] = await Promise.all([
     getDashboardStats(user.id),
     listRecentPrompts(user.id),
     listTopRatedPrompts(user.id),
@@ -25,7 +25,10 @@ export default async function DashboardPage() {
       .limit(1)
       .maybeSingle(),
     supabase.from("research_candidates").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
+    supabase.from("profiles").select("is_admin").eq("id", user.id).single(),
   ])
+  // Prompt Scout is admin-only (requireAdmin + RLS), so only admins see its card.
+  const isAdmin = profile?.is_admin ?? false
 
   return (
     <div className="space-y-6">
@@ -105,6 +108,7 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
+      {isAdmin && (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -134,6 +138,7 @@ export default async function DashboardPage() {
           )}
         </CardContent>
       </Card>
+      )}
     </div>
   )
 }

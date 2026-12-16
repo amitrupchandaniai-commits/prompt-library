@@ -162,7 +162,7 @@ export async function runPromptScout(
           analysis = result.data
           totalInputTokens += result.inputTokens
           totalOutputTokens += result.outputTokens
-          totalCost += await logAiUsage(supabase, {
+          totalCost += await logAiUsage({
             userId,
             feature: "prompt_scout",
             provider: result.provider,

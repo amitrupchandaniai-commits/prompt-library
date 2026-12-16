@@ -23,6 +23,15 @@ async function getOrCreateDemoUser() {
 
   if (found) {
     console.log(`Demo user already exists: ${EMAIL} (${found.id})`)
+    // Make sure the demo flag is set (app_metadata is service-role only). It
+    // drives the app's demo restrictions and the auth.users trigger that
+    // blocks password/email changes (migration 0020).
+    if (found.app_metadata?.is_demo !== true) {
+      const { error } = await supabase.auth.admin.updateUserById(found.id, {
+        app_metadata: { ...found.app_metadata, is_demo: true },
+      })
+      if (error) throw error
+    }
     return { id: found.id, password: existingPassword ?? null }
   }
 
@@ -32,6 +41,7 @@ async function getOrCreateDemoUser() {
     password,
     email_confirm: true,
     user_metadata: { display_name: "Demo" },
+    app_metadata: { is_demo: true },
   })
   if (error) throw error
   console.log(`Created demo user: ${EMAIL} (${data.user.id})`)

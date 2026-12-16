@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -11,7 +11,7 @@ const SIGNAL_VARIANT: Record<string, "default" | "secondary" | "outline"> = {
 }
 
 export default async function TrendsPage() {
-  await requireSession()
+  await requireAdmin()
   const supabase = await createClient()
 
   const { data: trends } = await supabase
