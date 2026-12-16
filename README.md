@@ -28,6 +28,7 @@ Full design docs, written before any code:
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — stack, system diagram, phase boundaries
 - [`docs/DATABASE.md`](docs/DATABASE.md) — full schema (all phases), RLS policy summary
+- [`docs/CONNECT_OTHER_TOOLS.md`](docs/CONNECT_OTHER_TOOLS.md) — access tokens, the MCP server and the Chrome extension
 - [`docs/AGENT_ARCHITECTURE.md`](docs/AGENT_ARCHITECTURE.md) — Prompt Scout pipeline design (Phase 4)
 - [`docs/GOOGLE_INTEGRATION.md`](docs/GOOGLE_INTEGRATION.md) — Sheets/Drive design (Phase 5)
 - [`docs/SECURITY.md`](docs/SECURITY.md) — threat model and mitigations

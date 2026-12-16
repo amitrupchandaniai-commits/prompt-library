@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { DisconnectGoogleButton } from "@/components/settings/DisconnectGoogleButton"
+import { AccessTokens } from "@/components/settings/AccessTokens"
+import { isDemoUser } from "@/lib/demo"
 import { BillingCard } from "@/components/billing/BillingCard"
 import { GoogleReviewSyncToggle } from "@/components/settings/GoogleReviewSyncToggle"
 
@@ -25,13 +27,14 @@ export default async function SettingsPage({
   const supabase = await createClient()
   const params = await searchParams
 
-  const [{ data: profile }, { data: googleIntegration }] = await Promise.all([
+  const [{ data: profile }, { data: googleIntegration }, { data: tokens }] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
     supabase
       .from("google_integrations")
       .select("spreadsheet_id, sheets_review_sync_enabled")
       .eq("user_id", user.id)
       .maybeSingle(),
+    supabase.from("api_tokens").select("id, name, hint, created_at, last_used_at").order("created_at"),
   ])
 
   const googleError = params.google_error ? GOOGLE_ERROR_MESSAGES[params.google_error] : null
@@ -56,6 +59,12 @@ export default async function SettingsPage({
       </Card>
 
       <BillingCard user={user} />
+
+      <AccessTokens
+        tokens={tokens ?? []}
+        mcpUrl={`${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? ""}/api/mcp`}
+        isDemo={isDemoUser(user)}
+      />
 
       <Card>
         <CardHeader>

@@ -13,6 +13,7 @@
     "import-gallery-xlsx": "node --env-file=.env.local scripts/import-gallery-from-xlsx.mjs",
     "load-pack": "node --env-file=.env.local scripts/load-pack.mjs",
     "test-pack": "tsx --env-file=.env.local scripts/test-pack.ts",
+    "package-extension": "node scripts/package-extension.mjs",
     "create-e2e-test-user": "node --env-file=.env.local scripts/create-e2e-test-user.mjs",
     "test:e2e": "playwright test",
     "test": "vitest run"
@@ -22,6 +23,7 @@
     "@base-ui/react": "^1.7.0",
     "@googleapis/drive": "^22.0.0",
     "@googleapis/sheets": "^14.0.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.112.4",
     "@trigger.dev/sdk": "^4.5.16",

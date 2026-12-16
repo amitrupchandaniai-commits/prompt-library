@@ -100,6 +100,54 @@ export type Database = {
           },
         ]
       }
+      api_rate_limits: {
+        Row: {
+          requests: number
+          user_id: string
+          window_start: string
+        }
+        Insert: {
+          requests: number
+          user_id: string
+          window_start: string
+        }
+        Update: {
+          requests?: number
+          user_id?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      api_tokens: {
+        Row: {
+          created_at: string
+          hint: string
+          id: string
+          last_used_at: string | null
+          name: string
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          hint: string
+          id?: string
+          last_used_at?: string | null
+          name: string
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          hint?: string
+          id?: string
+          last_used_at?: string | null
+          name?: string
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           action: string
@@ -1533,6 +1581,15 @@ export type Database = {
           spent_usd: number
         }[]
       }
+      create_api_token: {
+        Args: {
+          p_hint: string
+          p_name: string
+          p_token_hash: string
+          p_user_id: string
+        }
+        Returns: string | null
+      }
       create_unlock_codes: {
         Args: {
           p_channel: string
@@ -1577,6 +1634,43 @@ export type Database = {
           section: string
           total: number
         }[]
+      }
+      readable_prompts: {
+        Args: {
+          p_user_id: string
+        }
+        Returns: {
+          description: string | null
+          example_input: string | null
+          id: string
+          kind: string
+          prompt_text: string
+          source: string
+          tip: string | null
+          title: string
+          updated_at: string
+        }[]
+      }
+      search_readable_prompts: {
+        Args: {
+          p_limit: number
+          p_query: string
+          p_user_id: string
+        }
+        Returns: {
+          description: string | null
+          id: string
+          kind: string
+          source: string
+          title: string
+        }[]
+      }
+      use_api_token: {
+        Args: {
+          p_per_minute: number
+          p_token_hash: string
+        }
+        Returns: Json
       }
       redeem_unlock_code: {
         Args: {
