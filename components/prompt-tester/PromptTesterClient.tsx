@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { FlaskConical, Copy, RotateCcw } from "lucide-react"
 import { runPromptTest, recordTestedModels, type TestResult } from "@/app/(app)/prompt-tester/actions"
-import { AVAILABLE_MODELS, type TesterModelSelection } from "@/lib/validations/prompt-tester"
+import { AVAILABLE_MODELS, DEFAULT_TESTER_MODEL, TESTER_MAX_TOKENS } from "@/lib/validations/prompt-tester"
 import { estimateMaxCostUsd } from "@/lib/costs/estimate"
 import { detectVariables, fillVariables } from "@/lib/variables"
 import { Button } from "@/components/ui/button"
@@ -13,12 +13,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-
-const MAX_TOKENS = 2048
-
-function selectionKey(s: TesterModelSelection) {
-  return `${s.provider}:${s.model}`
-}
 
 export function PromptTesterClient({
   promptId,
@@ -29,9 +23,7 @@ export function PromptTesterClient({
 }) {
   const [promptText, setPromptText] = useState(initialPromptText ?? "")
   const [variableValues, setVariableValues] = useState<Record<string, string>>({})
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
-    new Set([selectionKey(AVAILABLE_MODELS[1])]) // Claude Sonnet 5 selected by default
-  )
+  const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set([DEFAULT_TESTER_MODEL]))
   const [results, setResults] = useState<TestResult[] | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -41,20 +33,17 @@ export function PromptTesterClient({
     [promptText, variableValues, variables.length]
   )
 
-  function toggleModel(key: string) {
-    setSelectedKeys((prev) => {
+  function toggleModel(model: string) {
+    setSelectedModels((prev) => {
       const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
+      if (next.has(model)) next.delete(model)
+      else next.add(model)
       return next
     })
   }
 
   function runTest() {
-    const selections = AVAILABLE_MODELS.filter((m) => selectedKeys.has(selectionKey(m))).map(
-      (m) => ({ provider: m.provider, model: m.model }) as TesterModelSelection
-    )
-    if (selections.length === 0) {
+    if (selectedModels.size === 0) {
       toast.error("Select at least one model")
       return
     }
@@ -65,7 +54,11 @@ export function PromptTesterClient({
 
     startTransition(async () => {
       try {
-        const testResults = await runPromptTest(resolvedPromptText, selections)
+        const { results: testResults, error } = await runPromptTest(resolvedPromptText, [...selectedModels])
+        if (error !== undefined) {
+          toast.error(error)
+          return
+        }
         setResults(testResults)
         if (promptId) {
           const succeeded = testResults.filter((r) => !r.error).map((r) => r.model)
@@ -129,19 +122,18 @@ export function PromptTesterClient({
           <Label>Models to test</Label>
           <div className="grid gap-2 sm:grid-cols-2">
             {AVAILABLE_MODELS.map((m) => {
-              const key = selectionKey(m)
-              const estimate = estimateMaxCostUsd(m.model, resolvedPromptText, MAX_TOKENS)
+              const estimate = estimateMaxCostUsd(m.model, resolvedPromptText, TESTER_MAX_TOKENS)
               return (
                 <label
-                  key={key}
+                  key={m.model}
                   className="flex cursor-pointer items-center justify-between gap-2 rounded-md border p-2.5 text-sm hover:bg-accent/50"
                 >
                   <span className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       className="accent-primary"
-                      checked={selectedKeys.has(key)}
-                      onChange={() => toggleModel(key)}
+                      checked={selectedModels.has(m.model)}
+                      onChange={() => toggleModel(m.model)}
                     />
                     {m.label}
                   </span>
@@ -184,6 +176,7 @@ export function PromptTesterClient({
                     <p className="text-sm text-destructive">{result.error}</p>
                   ) : (
                     <>
+                      {result.note && <p className="mb-2 text-sm text-destructive">{result.note}</p>}
                       <pre className="max-h-96 overflow-auto rounded-md bg-muted/60 p-3 font-mono text-xs whitespace-pre-wrap">
                         {result.text}
                       </pre>

@@ -1,16 +1,18 @@
-import { MODEL_PRICING } from "@/lib/ai/pricing"
+import { estimateCostUsd } from "@/lib/ai/pricing"
 
 /**
- * Upper-bound pre-call cost estimate for Prompt Tester (docs/AI_COST_CONTROL.md §3:
- * "a simpler per-request cost estimate shown before the call where feasible").
- * Input tokens are a rough approximation (chars/4), not a real tokenizer — this is
- * meant to give a sense of scale before spending money, not an exact figure. Output
- * assumes the full maxTokens budget is used, so the real cost is usually lower.
+ * Deliberately high token guess. Claude averages a bit over 3 characters per
+ * token in English but far fewer in Arabic and similar scripts; counting UTF-8
+ * bytes covers both, so the "maximum cost" shown really is an upper limit.
+ */
+export function upperBoundTokens(text: string): number {
+  return Math.ceil(new TextEncoder().encode(text).length / 2.5)
+}
+
+/**
+ * The most one call can cost, shown before it's made (docs/AI_COST_CONTROL.md §3).
+ * Output assumes the full maxTokens budget is used, so the real cost is usually lower.
  */
 export function estimateMaxCostUsd(model: string, promptText: string, maxTokens: number): number {
-  const rate = MODEL_PRICING[model]
-  if (!rate) return 0
-
-  const estimatedInputTokens = Math.ceil(promptText.length / 4)
-  return estimatedInputTokens * rate.input + maxTokens * rate.output
+  return estimateCostUsd(model, upperBoundTokens(promptText), maxTokens)
 }

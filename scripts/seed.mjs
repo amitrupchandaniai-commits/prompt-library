@@ -31,7 +31,7 @@ function slugify(title) {
 
 function detectVariables(text) {
   const found = new Set()
-  for (const match of text.matchAll(/\{\{\s*([A-Z0-9_]+)\s*\}\}/g)) found.add(match[1])
+  for (const match of text.matchAll(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g)) found.add(match[1].toUpperCase())
   return Array.from(found)
 }
 

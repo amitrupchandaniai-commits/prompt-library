@@ -4,15 +4,16 @@ import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
-import { isUnderDailyAiCap, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
-import { TesterInputSchema, type TesterModelSelection } from "@/lib/validations/prompt-tester"
-
-const MAX_TOKENS = 2048
+import { remainingDailyAiBudgetUsd, DAILY_CAP_MESSAGE } from "@/lib/ai/rate-limit"
+import { estimateMaxCostUsd } from "@/lib/costs/estimate"
+import { AVAILABLE_MODELS, TesterInputSchema, TESTER_MAX_TOKENS } from "@/lib/validations/prompt-tester"
 
 export type TestResult = {
   provider: string
   model: string
   text?: string
+  /** Set when there is an answer but it is incomplete. */
+  note?: string
   error?: string
   inputTokens: number
   outputTokens: number
@@ -20,27 +21,38 @@ export type TestResult = {
   latencyMs: number
 }
 
+/** Returns { error } rather than throwing: Next.js hides thrown messages in production. */
 export async function runPromptTest(
   promptText: string,
-  selections: TesterModelSelection[]
-): Promise<TestResult[]> {
+  models: string[]
+): Promise<{ results: TestResult[]; error?: undefined } | { results?: undefined; error: string }> {
   const user = await requireSession()
-  const parsed = TesterInputSchema.safeParse({ promptText })
-  if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid prompt text")
-  if (selections.length === 0) throw new Error("Select at least one model to test")
+  const parsed = TesterInputSchema.safeParse({ promptText, models })
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the prompt and try again." }
 
   const supabase = await createClient()
+  const remaining = await remainingDailyAiBudgetUsd(supabase, user)
+  if (remaining <= 0) return { error: DAILY_CAP_MESSAGE }
 
-  if (!(await isUnderDailyAiCap(supabase, user))) {
-    throw new Error(DAILY_CAP_MESSAGE)
+  const maxCost = parsed.data.models.reduce(
+    (sum, model) => sum + estimateMaxCostUsd(model, parsed.data.promptText, TESTER_MAX_TOKENS),
+    0
+  )
+  if (maxCost > remaining) {
+    return {
+      error: `This test could cost up to $${maxCost.toFixed(2)}, but you have $${remaining.toFixed(2)} of today's AI limit left. Choose fewer or cheaper models, shorten the prompt, or try again tomorrow.`,
+    }
   }
+
+  const selections = AVAILABLE_MODELS.filter((m) => parsed.data.models.includes(m.model))
 
   const outcomes = await Promise.allSettled(
     selections.map(async (selection) => {
       const provider = getAIProvider(selection.provider, selection.model)
       const result = await provider.generateText({
         prompt: parsed.data.promptText,
-        maxTokens: MAX_TOKENS,
+        maxTokens: TESTER_MAX_TOKENS,
+        effort: "medium",
       })
 
       const cost = await logAiUsage({
@@ -57,6 +69,12 @@ export async function runPromptTest(
         provider: selection.provider,
         model: selection.model,
         text: result.text,
+        note:
+          result.stopReason === "max_tokens"
+            ? "The answer hit the length limit and was cut off."
+            : result.stopReason === "refusal"
+              ? "The model declined to answer."
+              : undefined,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
         cost,
@@ -65,7 +83,7 @@ export async function runPromptTest(
     })
   )
 
-  return Promise.all(
+  const results = await Promise.all(
     outcomes.map(async (outcome, i) => {
       const selection = selections[i]
       if (outcome.status === "fulfilled") return outcome.value
@@ -93,6 +111,7 @@ export async function runPromptTest(
       } satisfies TestResult
     })
   )
+  return { results }
 }
 
 /** Merges newly-tested model ids into a library prompt's tested_models column (deduped). */
