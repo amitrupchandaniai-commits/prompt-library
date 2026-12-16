@@ -26,7 +26,7 @@ export async function getPack(slug: string) {
   const [prompts, counts] = await Promise.all([
     supabase
       .from("pack_prompts")
-      .select("id, section, title, purpose, prompt_text, example_input, tip, framework, is_free_sample")
+      .select("id, section, title, purpose, prompt_text, example_input, tip, framework, is_free_sample, example_output, test_score, best_model")
       .eq("pack_id", pack.id)
       .order("section")
       .order("position"),

@@ -20,7 +20,8 @@ export type CaseOutcome = {
  * scored comes back with `error` set and a null score, never a made-up one.
  */
 export async function runTestCase(opts: {
-  userId: string
+  /** Null for a run that belongs to no user (the pack test script). */
+  userId: string | null
   promptText: string
   testCase: TestCaseInput
   provider: AIProvider
