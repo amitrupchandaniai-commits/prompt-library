@@ -4,6 +4,8 @@ export const FEATURE_LABELS: Record<string, string> = {
   prompt_tester: "Prompt Tester",
   prompt_test: "Prompt Tests",
   prompt_test_grader: "Prompt Tests (grader)",
+  pack_test: "Pack Tests",
+  pack_test_grader: "Pack Tests (grader)",
   prompt_scout: "Prompt Scout",
   classification: "Classification",
   trend_detection: "Trend Detection",

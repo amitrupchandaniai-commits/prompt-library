@@ -25,14 +25,19 @@ const SUPABASE_STUB = `
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 `
 
-export async function createTestDb(): Promise<PGlite> {
+/** Every migration, or only those before `before` (e.g. "0024") to test what one does to existing rows. */
+export async function createTestDb(before = "9999"): Promise<PGlite> {
   const db = await PGlite.create({ extensions: { vector, pg_trgm, pgcrypto } })
   await db.exec(SUPABASE_STUB)
+  await applyMigrations(db, (file) => file < before)
+  return db
+}
+
+export async function applyMigrations(db: PGlite, include: (file: string) => boolean): Promise<void> {
   const dir = path.resolve(__dirname, "../migrations")
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql") && include(f)).sort()) {
     await db.exec(readFileSync(path.join(dir, file), "utf8"))
   }
-  return db
 }
 
 /** Runs one statement as a signed-in user, a signed-out visitor ("anon") or the server ("service"). */

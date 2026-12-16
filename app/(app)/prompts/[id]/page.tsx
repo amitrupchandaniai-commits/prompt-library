@@ -15,8 +15,10 @@ import { CopyButton } from "@/components/prompts/CopyButton"
 import { FavoriteButton } from "@/components/prompts/FavoriteButton"
 import { ArchiveDeleteMenu } from "@/components/prompts/ArchiveDeleteMenu"
 import { VersionHistory } from "@/components/prompts/VersionHistory"
+import { BestModelCard } from "@/components/prompt-tests/BestModelCard"
 import { PromptTests } from "@/components/prompt-tests/PromptTests"
-import { listTestCases, listTestRuns } from "@/lib/queries/prompt-tests"
+import { recommendModel } from "@/lib/prompt-tests/recommend"
+import { listAnswerCosts, listTestCases, listTestRuns } from "@/lib/queries/prompt-tests"
 import { cleanParts, FRAMEWORKS, isFrameworkId } from "@/lib/frameworks"
 import { isDemoUser } from "@/lib/demo"
 import { ExportMenu } from "@/components/export/ExportMenu"
@@ -33,12 +35,13 @@ export default async function PromptDetailPage({
   const { id } = await params
   const user = await requireSession()
 
-  const [prompt, collections, versions, testCases, testRuns] = await Promise.all([
+  const [prompt, collections, versions, testCases, testRuns, answerCosts] = await Promise.all([
     getPromptById(user.id, id),
     listCollections(user.id),
     listPromptVersions(id),
     listTestCases(user.id, id),
     listTestRuns(user.id, id),
+    listAnswerCosts(user.id, id),
   ])
 
   if (!prompt) notFound()
@@ -50,6 +53,7 @@ export default async function PromptDetailPage({
       .filter((name): name is string => Boolean(name)) ?? []
   const framework = isFrameworkId(prompt.framework) ? FRAMEWORKS[prompt.framework] : null
   const frameworkParts = framework ? cleanParts(framework.id, prompt.framework_parts) : {}
+  const recommendation = recommendModel(testRuns, answerCosts)
   const isFavorite = (prompt.favorites?.length ?? 0) > 0
 
   return (
@@ -125,6 +129,10 @@ export default async function PromptDetailPage({
       </div>
 
       <Separator />
+
+      {recommendation && (
+        <BestModelCard recommendation={recommendation} currentVersion={versions[0]?.version_number} />
+      )}
 
       <PromptTests
         promptId={prompt.id}

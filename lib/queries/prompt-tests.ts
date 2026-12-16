@@ -82,3 +82,19 @@ export async function listTestRuns(userId: string, promptId: string, limit = 50)
       .sort((a, b) => a.snapshot.name.localeCompare(b.snapshot.name, "en")),
   }))
 }
+
+/** What recent answers to this prompt cost, by model. Grading isn't included. */
+export async function listAnswerCosts(userId: string, promptId: string): Promise<{ model: string; costUsd: number }[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("ai_usage_log")
+    .select("model, cost_usd")
+    .eq("user_id", userId)
+    .eq("prompt_id", promptId)
+    .in("feature", ["prompt_tester", "prompt_test"])
+    .is("error", null)
+    .order("created_at", { ascending: false })
+    .limit(100)
+  if (error) throw error
+  return data.map((row) => ({ model: row.model, costUsd: Number(row.cost_usd) }))
+}

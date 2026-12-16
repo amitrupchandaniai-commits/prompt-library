@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const state = vi.hoisted(() => ({
   refuse: "",
+  filters: {} as Record<string, string>,
   started: [] as unknown[][],
   finished: [] as unknown[][],
   logged: [] as Record<string, unknown>[],
@@ -10,7 +11,20 @@ const state = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/dal", () => ({ requireSession: async () => ({ id: "u", email: "a@example.com", app_metadata: {} }) }))
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }))
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({
+    from: () => {
+      const q = {
+        select: () => q,
+        eq: (column: string, value: string) => {
+          state.filters[column] = value
+          return q
+        },
+        maybeSingle: async () => ({ data: state.filters.id === "mine" && state.filters.user_id === "u" ? { id: "mine" } : null }),
+      }
+      return q
+    },
+  }),
+}))
 // The limits themselves are tested in lib/ai/__tests__/limits.test.ts and migration-0022.test.ts.
 vi.mock("@/lib/ai/limits", async (original) => ({
   ...(await original<typeof import("@/lib/ai/limits")>()),
@@ -67,6 +81,13 @@ describe("runPromptTest", () => {
     for (const row of state.logged) {
       expect(row).toMatchObject({ table: "ai_usage_log", user_id: "u", feature: "prompt_tester", error: null })
     }
+  })
+
+  it("links a call to the prompt only if it's the user's own", async () => {
+    await runPromptTest("Hi", ["claude-haiku-5-5"], "mine")
+    await runPromptTest("Hi", ["claude-haiku-5-5"], "someone-elses")
+    await runPromptTest("Hi", ["claude-haiku-5-5"])
+    expect(state.logged.map((row) => row.prompt_id)).toEqual(["mine", null, null])
   })
 
   it("reserves one run with its maximum cost, and counts it when there's an answer", async () => {

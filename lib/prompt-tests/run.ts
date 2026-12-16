@@ -22,13 +22,14 @@ export type CaseOutcome = {
 export async function runTestCase(opts: {
   /** Null for a run that belongs to no user (the pack test script). */
   userId: string | null
+  promptId?: string
   promptText: string
   testCase: TestCaseInput
   provider: AIProvider
   grader: AIProvider
   log: typeof logAiUsage
 }): Promise<CaseOutcome> {
-  const { userId, promptText, testCase, provider, grader, log } = opts
+  const { userId, promptId, promptText, testCase, provider, grader, log } = opts
   const sentPrompt = buildTestPrompt(promptText, testCase)
   const outcome: CaseOutcome = { output: null, score: null, reason: null, error: null, costUsd: 0, latencyMs: 0 }
 
@@ -36,6 +37,7 @@ export async function runTestCase(opts: {
     const usage = err instanceof AIOutputError ? err.usage : { inputTokens: 0, outputTokens: 0, latencyMs: 0 }
     outcome.costUsd += await log({
       userId,
+      promptId,
       feature,
       provider: failed.name,
       model: failed.model,
@@ -50,6 +52,7 @@ export async function runTestCase(opts: {
     outcome.output = answer.text
     outcome.costUsd += await log({
       userId,
+      promptId,
       feature: "prompt_test",
       provider: answer.provider,
       model: answer.model,
@@ -83,6 +86,7 @@ export async function runTestCase(opts: {
     })
     outcome.costUsd += await log({
       userId,
+      promptId,
       feature: "prompt_test_grader",
       provider: grade.provider,
       model: grade.model,
