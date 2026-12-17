@@ -6,7 +6,7 @@ import { Notice } from "@/components/billing/Notice"
 import { PackPromptCard } from "@/components/packs/PackPromptCard"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { priceFor } from "@/lib/billing/access"
+import { hasPackPrompt, priceFor } from "@/lib/billing/access"
 import { EDITION_LABELS, formatUsd, type Edition } from "@/lib/billing/plans"
 import { requireSession } from "@/lib/dal"
 import { getBilling } from "@/lib/queries/billing"
@@ -34,7 +34,8 @@ export default async function PackPage({
 
   const owned = billing.owned.get(pack.id)
   const hasPro = billing.isPro && pack.is_published
-  const locked = pack.counts.core + pack.counts.kit - pack.prompts.length
+  const access = { owned, isPro: billing.isPro, isPublished: pack.is_published }
+  const locked = pack.counts.core + pack.counts.kit - pack.prompts.filter((p) => hasPackPrompt(p, access)).length
   const offers = hasPro
     ? []
     : EDITIONS.flatMap((edition) => {
@@ -140,7 +141,7 @@ export default async function PackPage({
                 key={prompt.id}
                 prompt={prompt}
                 myVote={myVotes.get(prompt.id)}
-                canRate={!isDemoUser(user)}
+                canRate={!isDemoUser(user) && hasPackPrompt(prompt, access)}
                 feedback={feedback.get(prompt.id)}
               />
             ))}

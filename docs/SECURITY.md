@@ -40,7 +40,7 @@ AI features have per-user and site-wide limits that are reserved in the database
 
 ## 7a. Packs & Payments
 
-- **Pack prompts** are readable only through row-level security on `pack_prompts` (migration 0022). Entitlements, purchases, subscriptions and codes can't be written from the browser by anyone, the admin included; only server code and the Stripe webhook write them.
+- **Pack prompts** are readable only through row-level security on `pack_prompts` (migration 0022). Admins can read all of them, to preview drafts (migration 0029). Entitlements, purchases, subscriptions and codes can't be written from the browser by anyone, the admin included; only server code and the Stripe webhook write them.
 - **The webhook** (`/api/stripe/webhook`) is the one route `proxy.ts` leaves open. It checks Stripe's signature, ignores events from the wrong mode, and reads the current state from Stripe instead of trusting the event.
 - **Test mode:** Stripe's test cards are public, so with test keys only the admin can check out, and test payments from anyone else are ignored.
 - **Unlock codes** are 80 random bits, stored only as SHA-256 hashes, and redeemed under a row lock so each works once.

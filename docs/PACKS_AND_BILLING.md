@@ -8,8 +8,9 @@
 | Bought or redeemed the core pack | Yes | That pack | No |
 | Bought or redeemed the pack with workflow kits | Yes | That pack | That pack |
 | Pro | Yes | Every published pack | Every published pack |
+| Admin | Yes | Every pack, drafts included | Every pack, drafts included |
 
-Row-level security enforces this in the database (migration `0022_packs_and_pro.sql`). The admin has no exception for prompt text: to preview a draft pack, create a one-code batch for it and redeem the code.
+Row-level security enforces this in the database (migrations `0022_packs_and_pro.sql` and `0029_admin_pack_preview.sql`). To preview a draft pack, sign in as the admin and open `/packs/<slug>`. Previewing isn't owning: the admin still sees the buy buttons, and can only rate prompts they have.
 
 Purchases and codes last forever. Pro lasts as long as the subscription.
 

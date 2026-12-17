@@ -2,7 +2,7 @@ import type Stripe from "stripe"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("server-only", () => ({}))
-import { priceFor, summarizeAccess } from "../access"
+import { hasPackPrompt, priceFor, summarizeAccess } from "../access"
 import { generateUnlockCode, hashUnlockCode, normalizeUnlockCode } from "../codes"
 import { couponTerms, findProCredit, type CreditPurchase } from "../credit"
 import { canCheckout, stripeLiveMode } from "../stripe"
@@ -136,4 +136,18 @@ describe("access and prices", () => {
     expect([priceFor(pack, "core", "kit"), priceFor(pack, "kit", "kit")]).toEqual([null, null])
     expect(priceFor({ ...pack, kit_price_cents: null }, "kit", undefined)).toBeNull()
   })
+})
+
+it("knows which pack prompts a user has, not just which the admin can preview", () => {
+  const core = { section: "core", is_free_sample: false }
+  const kit = { section: "kit", is_free_sample: false }
+  const free = { section: "core", is_free_sample: true }
+  const has = (owned: "core" | "kit" | undefined, isPro: boolean, isPublished: boolean) =>
+    [core, kit, free].map((p) => hasPackPrompt(p, { owned, isPro, isPublished }))
+  expect(has(undefined, false, false)).toEqual([false, false, false])
+  expect(has(undefined, true, false)).toEqual([false, false, false])
+  expect(has(undefined, false, true)).toEqual([false, false, true])
+  expect(has(undefined, true, true)).toEqual([true, true, true])
+  expect(has("core", false, false)).toEqual([true, false, true])
+  expect(has("kit", false, false)).toEqual([true, true, true])
 })

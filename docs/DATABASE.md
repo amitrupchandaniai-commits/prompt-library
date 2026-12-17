@@ -140,7 +140,7 @@ RLS: users see and write only their own rows. The demo account can read but not 
 - **`unlock_code_batches`**, **`unlock_codes`**: single-use codes. Only a SHA-256 hash of each code is stored.
 - **`ai_runs`**: one row per AI button press, reserved before the AI is called. Used for the monthly and site-wide limits.
 
-RLS: a user can read a prompt if it's a free sample in a published pack, or if they hold an entitlement that covers its section. The demo account only ever gets free samples, and admins get no exception. Users can read their own entitlements, subscriptions and purchases. Customers, webhook events, codes and AI runs can't be read from the browser, and users can't write to any of these tables: all writes go through the server. `pack_prompt_counts()` gives the size of a pack without showing its titles.
+RLS: a user can read a prompt if it's a free sample in a published pack, or if they hold an entitlement that covers its section. The demo account only ever gets free samples. Admins can read every pack prompt, so they can check a draft (migration 0029). Users can read their own entitlements, subscriptions and purchases. Customers, webhook events, codes and AI runs can't be read from the browser, and users can't write to any of these tables: all writes go through the server. `pack_prompt_counts()` gives the size of a pack without showing its titles.
 
 Pack prompt text is never stored in this repository. See `docs/PACKS_AND_BILLING.md`.
 
@@ -149,7 +149,7 @@ Pack prompt text is never stored in this repository. See `docs/PACKS_AND_BILLING
 - **`api_tokens`**: id, user_id, name, token_hash (SHA-256), hint (last four characters), created_at, last_used_at. At most 10 per user, none for the demo account.
 - **`api_rate_limits`**: requests per user in the current minute.
 
-RLS: users can read their own tokens except the hash. Only the server writes. `readable_prompts()` and `search_readable_prompts()` return what a given user can read and can only be called by the server. `user_can_read_pack_section()` is the single rule for pack access, shared with the website's policies. See `docs/CONNECT_OTHER_TOOLS.md`.
+RLS: users can read their own tokens except the hash. Only the server writes. `readable_prompts()` and `search_readable_prompts()` return what a given user can read and can only be called by the server. `user_can_read_pack_section()` is the single rule for what a user has unlocked, shared with the website's policies. The admin preview (migration 0029) is added in both places. See `docs/CONNECT_OTHER_TOOLS.md`.
 
 ## Uses and Ratings (migration 0026)
 
@@ -204,3 +204,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0026_prompt_feedback.sql` | `prompt_uses`, `prompt_votes` and the functions that record and total them |
 | `0027_scout_techniques.sql` | `scout_techniques`, `sources.last_error` |
 | `0028_prompt_chains.sql` | `prompt_chains`, `prompt_chain_steps`, `prompt_chain_test_cases`, `prompt_chain_test_runs`, `prompt_chain_test_results`, `save_prompt_chain()` |
+| `0029_admin_pack_preview.sql` | lets admins read every pack prompt, drafts included |
