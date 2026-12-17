@@ -25,6 +25,10 @@ export default function PrivacyPage() {
           <strong>The values you fill in.</strong> These stay on your device. The finished prompt goes only into the page
           where you insert it, or to your clipboard.
         </li>
+        <li>
+          <strong>Which prompts you use.</strong> When you insert or copy a prompt, Prompt Library records which prompt and
+          when, so it can show how often each one is used. It doesn&apos;t record the page or the finished text.
+        </li>
       </ul>
 
       <h2 className="pt-2 text-lg font-semibold">What it doesn&apos;t do</h2>

@@ -876,6 +876,48 @@ export type Database = {
           },
         ]
       }
+      prompt_uses: {
+        Row: {
+          action: string
+          created_at: string
+          id: string
+          pack_prompt_id: string | null
+          prompt_id: string | null
+          user_id: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          id?: string
+          pack_prompt_id?: string | null
+          prompt_id?: string | null
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          id?: string
+          pack_prompt_id?: string | null
+          prompt_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_uses_pack_prompt_id_fkey"
+            columns: ["pack_prompt_id"]
+            isOneToOne: false
+            referencedRelation: "pack_prompts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompt_uses_prompt_id_fkey"
+            columns: ["prompt_id"]
+            isOneToOne: false
+            referencedRelation: "prompts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       prompt_versions: {
         Row: {
           change_source: string
@@ -910,6 +952,51 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "prompt_versions_prompt_id_fkey"
+            columns: ["prompt_id"]
+            isOneToOne: false
+            referencedRelation: "prompts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_votes: {
+        Row: {
+          created_at: string
+          id: string
+          is_current: boolean
+          is_up: boolean
+          pack_prompt_id: string | null
+          prompt_id: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_current?: boolean
+          is_up: boolean
+          pack_prompt_id?: string | null
+          prompt_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_current?: boolean
+          is_up?: boolean
+          pack_prompt_id?: string | null
+          prompt_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_votes_pack_prompt_id_fkey"
+            columns: ["pack_prompt_id"]
+            isOneToOne: false
+            referencedRelation: "pack_prompts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompt_votes_prompt_id_fkey"
             columns: ["prompt_id"]
             isOneToOne: false
             referencedRelation: "prompts"
@@ -1626,6 +1713,42 @@ export type Database = {
           id: string
           similarity: number
         }[]
+      }
+      pack_prompt_feedback: {
+        Args: { p_pack_id: string }
+        Returns: {
+          pack_prompt_id: string
+          thumbs_down: number
+          thumbs_up: number
+          uses: number
+        }[]
+      }
+      prompt_feedback: {
+        Args: never
+        Returns: {
+          prompt_id: string
+          thumbs_down: number
+          thumbs_up: number
+          uses: number
+        }[]
+      }
+      record_prompt_use: {
+        Args: {
+          p_action: string
+          p_id: string
+          p_kind: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      vote_on_prompt: {
+        Args: {
+          p_id: string
+          p_is_up: boolean
+          p_kind: string
+          p_user_id: string
+        }
+        Returns: string | null
       }
       pack_prompt_counts: {
         Args: never

@@ -10,6 +10,9 @@ import { priceFor } from "@/lib/billing/access"
 import { EDITION_LABELS, formatUsd, type Edition } from "@/lib/billing/plans"
 import { requireSession } from "@/lib/dal"
 import { getBilling } from "@/lib/queries/billing"
+import { isDemoUser } from "@/lib/demo"
+import { needsImproving } from "@/lib/feedback"
+import { getMyPackVotes, getPackFeedback } from "@/lib/queries/feedback"
 import { getPack } from "@/lib/queries/packs"
 
 const EDITIONS: Edition[] = ["core", "kit"]
@@ -25,6 +28,9 @@ export default async function PackPage({
   const user = await requireSession()
   const [pack, billing] = await Promise.all([getPack(slug), getBilling(user)])
   if (!pack) notFound()
+  // Feedback totals come back for the admin only.
+  const [myVotes, feedback] = await Promise.all([getMyPackVotes(user.id), getPackFeedback(pack.id)])
+  const flagged = pack.prompts.filter((p) => needsImproving(feedback.get(p.id)))
 
   const owned = billing.owned.get(pack.id)
   const hasPro = billing.isPro && pack.is_published
@@ -105,6 +111,20 @@ export default async function PackPage({
         </Card>
       )}
 
+      {flagged.length > 0 && (
+        <Notice>
+          Needs improving:{" "}
+          {flagged.map((p, i) => (
+            <span key={p.id}>
+              {i > 0 && ", "}
+              <a href={`#${p.id}`} className="underline underline-offset-4">
+                {p.title}
+              </a>
+            </span>
+          ))}
+        </Notice>
+      )}
+
       {EDITIONS.map((section) => {
         const prompts = pack.prompts.filter((p) => p.section === section)
         if (prompts.length === 0) return null
@@ -116,7 +136,13 @@ export default async function PackPage({
               {samplesOnly && ": free samples"}
             </h2>
             {prompts.map((prompt) => (
-              <PackPromptCard key={prompt.id} prompt={prompt} />
+              <PackPromptCard
+                key={prompt.id}
+                prompt={prompt}
+                myVote={myVotes.get(prompt.id)}
+                canRate={!isDemoUser(user)}
+                feedback={feedback.get(prompt.id)}
+              />
             ))}
           </section>
         )

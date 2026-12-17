@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { recordCopy } from "@/app/(app)/prompts/feedback-actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -19,9 +20,12 @@ import { fillVariables } from "@/lib/variables"
 export function UsePromptDialog({
   promptText,
   variables,
+  libraryId,
 }: {
   promptText: string
   variables: string[]
+  /** "prompt:<id>" or "pack:<id>": counts the copy as a use of that prompt. */
+  libraryId: string
 }) {
   const [open, setOpen] = useState(false)
   const [values, setValues] = useState<Record<string, string>>({})
@@ -35,6 +39,7 @@ export function UsePromptDialog({
         onClick={async () => {
           await navigator.clipboard.writeText(promptText)
           toast.success("Prompt copied to clipboard")
+          void recordCopy(libraryId).catch(() => {})
         }}
       >
         Use prompt
@@ -75,6 +80,7 @@ export function UsePromptDialog({
             onClick={async () => {
               await navigator.clipboard.writeText(filled)
               toast.success("Filled prompt copied to clipboard")
+              void recordCopy(libraryId).catch(() => {})
               setOpen(false)
             }}
           >

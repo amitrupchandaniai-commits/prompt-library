@@ -36,7 +36,7 @@ Everything to paste into the developer dashboard. Nothing has been submitted.
 - **storage:** Saves the user's access token on their device so they don't have to paste it every time.
 - **Host permission (the Prompt Library site):** Searches and loads the user's prompts from their account.
 - **Remote code:** No, I am not using remote code.
-- **Data collected:** Authentication information (the access token). Tick "Website content" only if the reviewer asks: page content isn't read or sent.
+- **Data collected:** Authentication information (the access token) and User activity (which prompt was inserted or copied, and when). Tick "Website content" only if the reviewer asks: page content isn't read or sent.
 - **Certify** all three data-use statements: data isn't sold, isn't used for unrelated purposes, and isn't used for credit decisions.
 - **Privacy policy URL:** `https://prompt-library-beta-topaz.vercel.app/privacy`
 

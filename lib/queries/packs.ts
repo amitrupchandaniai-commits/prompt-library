@@ -37,6 +37,13 @@ export async function getPack(slug: string) {
   return { ...pack, prompts: prompts.data, counts: sectionCounts(counts.data, pack.id) }
 }
 
+/** Null if it doesn't exist or this user can't read it. */
+export async function getPackPromptText(id: string): Promise<string | null> {
+  const supabase = await createClient()
+  const { data } = await supabase.from("pack_prompts").select("prompt_text").eq("id", id).maybeSingle()
+  return data?.prompt_text ?? null
+}
+
 export type PackPrompt = NonNullable<Awaited<ReturnType<typeof getPack>>>["prompts"][number]
 
 function sectionCounts(rows: { pack_id: string; section: string; total: number }[], packId: string) {

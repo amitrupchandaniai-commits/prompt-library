@@ -7,10 +7,11 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { toggleFavorite } from "@/app/(app)/prompts/actions"
+import { recordCopy } from "@/app/(app)/prompts/feedback-actions"
 import { FRAMEWORKS, isFrameworkId } from "@/lib/frameworks"
 import type { PromptListItem } from "@/lib/queries/prompts"
 
-export function PromptCard({ prompt }: { prompt: PromptListItem }) {
+export function PromptCard({ prompt, isFlagged = false }: { prompt: PromptListItem; isFlagged?: boolean }) {
   const isFavorite = (prompt.is_favorite?.length ?? 0) > 0
   const tags = prompt.prompt_tags?.map((pt) => pt.tags?.name).filter(Boolean) ?? []
 
@@ -45,6 +46,7 @@ export function PromptCard({ prompt }: { prompt: PromptListItem }) {
         )}
 
         <div className="flex flex-wrap gap-1.5">
+          {isFlagged && <Badge variant="destructive">Needs improving</Badge>}
           {prompt.categories?.name && (
             <Badge variant="secondary">{prompt.categories.name}</Badge>
           )}
@@ -66,6 +68,7 @@ export function PromptCard({ prompt }: { prompt: PromptListItem }) {
               e.preventDefault()
               await navigator.clipboard.writeText(prompt.prompt_text)
               toast.success("Prompt copied to clipboard")
+              void recordCopy(`prompt:${prompt.id}`).catch(() => {})
             }}
           >
             <Copy className="size-3.5" />

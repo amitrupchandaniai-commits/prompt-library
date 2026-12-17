@@ -3,6 +3,7 @@
 import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { getAIProvider } from "@/lib/ai"
+import { recordPromptUse } from "@/lib/api/uses"
 import { logAiUsage } from "@/lib/ai/usage"
 import { failedCallUsage, finishAiRun, startAiRun } from "@/lib/ai/limits"
 import { estimateMaxCostUsd } from "@/lib/costs/estimate"
@@ -107,7 +108,9 @@ export async function runPromptTest(
       } satisfies TestResult
     })
   )
-  await finishAiRun(run.runId, outcomes.some((o) => o.status === "fulfilled"))
+  const answered = outcomes.some((o) => o.status === "fulfilled")
+  await finishAiRun(run.runId, answered)
+  if (answered && ownPromptId) await recordPromptUse(user.id, `prompt:${ownPromptId}`, "run")
   return { results }
 }
 

@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}))
 vi.mock("@/lib/supabase/service", () => ({ createServiceClient: () => ({ rpc }) }))
 
 import { GET as searchRoute } from "@/app/api/library/route"
-import { GET as promptRoute } from "@/app/api/library/[id]/route"
+import { GET as promptRoute, POST as useRoute } from "@/app/api/library/[id]/route"
 import { POST as mcpRoute } from "@/app/api/mcp/route"
 import { config } from "@/proxy"
 import { parseLibraryId } from "../library"
@@ -21,13 +21,16 @@ const ROW = {
 
 let tokenResult: { data: unknown; error: unknown }
 let row: typeof ROW | null
+let recordUse: () => Promise<{ data: unknown; error: unknown }>
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {})
   tokenResult = { data: { user_id: USER, allowed: true, retry_after: 60 }, error: null }
   row = ROW
+  recordUse = () => Promise.resolve({ data: true, error: null })
   rpc.mockReset().mockImplementation((name: string) => {
     if (name === "use_api_token") return Promise.resolve(tokenResult)
+    if (name === "record_prompt_use") return recordUse()
     if (name === "search_readable_prompts") return Promise.resolve({ data: [ROW], error: null })
     const query = { eq: () => query, maybeSingle: () => Promise.resolve({ data: row, error: null }) }
     return query
@@ -105,6 +108,14 @@ describe("extension API", () => {
     expect((await readPrompt("%")).status).toBe(404)
   })
 
+  it("counts a use when the extension inserts a prompt, but not when it only opens one", async () => {
+    await readPrompt(`pack:${ID}`)
+    expect(rpc).not.toHaveBeenCalledWith("record_prompt_use", expect.anything())
+    const response = await useRoute(request(`/api/library/pack:${ID}`), { params: Promise.resolve({ id: `pack:${ID}` }) })
+    expect(response.status).toBe(204)
+    expect(rpc).toHaveBeenCalledWith("record_prompt_use", { p_user_id: USER, p_kind: "pack", p_id: ID, p_action: "extension" })
+  })
+
   it("accepts only its own ids", () => {
     expect(parseLibraryId(`pack:${ID}`)).toEqual({ kind: "pack", uuid: ID })
     for (const id of ["", ID, `other:${ID}`, `pack:${ID}'`, "pack:1"]) expect(parseLibraryId(id)).toBeNull()
@@ -134,10 +145,18 @@ describe("MCP server", () => {
     expect(rpc).toHaveBeenCalledWith("readable_prompts", { p_user_id: USER })
   })
 
+  it("counts reading a prompt as a use, and still answers if counting fails", async () => {
+    recordUse = () => Promise.reject(new Error("down"))
+    const { body } = await callMcp("tools/call", { name: "get_prompt", arguments: { id: `prompt:${ID}` } })
+    expect(body.result.isError).toBeFalsy()
+    expect(rpc).toHaveBeenCalledWith("record_prompt_use", { p_user_id: USER, p_kind: "prompt", p_id: ID, p_action: "mcp" })
+  })
+
   it("says so when there's no such prompt", async () => {
     row = null
     const { body } = await callMcp("tools/call", { name: "get_prompt", arguments: { id: `prompt:${ID}` } })
     expect(body.result.isError).toBe(true)
+    expect(rpc).not.toHaveBeenCalledWith("record_prompt_use", expect.anything())
   })
 })
 
