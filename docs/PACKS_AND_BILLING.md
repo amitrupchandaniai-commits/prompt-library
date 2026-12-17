@@ -34,7 +34,7 @@ Re-running updates prompts by title and adds new ones. It never deletes. Renamin
 
 ## Testing a pack
 
-`npm run test-pack -- my-pack` tries each prompt on Haiku 5.5 and Sonnet 5.5 with its example input, grades both answers from 0 to 10 with the prompt test grader, and saves the best answer, its score and its model. The pack page shows them to anyone who can read the prompt.
+`npm run test-pack -- my-pack` tries each prompt on Haiku 5.5 and Sonnet 5.5 with its example input, grades both answers from 0 to 10 with the prompt test grader, and saves the best answer, its score and its model. The pack page shows them to anyone who can read the prompt. Both models' scores, the grader's reasons and the full answers are added to `packs-private/test-results/my-pack.jsonl`, which Git ignores.
 
 It shows the plan and the highest possible cost, and spends nothing, until you add `--run`. It won't start a prompt that could take the total over $3 (`--budget` changes this). Already scored prompts are skipped unless you add `--redo`.
 

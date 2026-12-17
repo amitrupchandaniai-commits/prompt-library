@@ -72,6 +72,11 @@ describe("cost", () => {
     )
     expect(maxRunCostUsd("claude-opus-5-5", "Hi {{NAME}}", [testCase, testCase])).toBeCloseTo(one * 2, 8)
     expect(maxRunCostUsd("claude-opus-5-5", "Hi", [])).toBe(0)
+    // A higher answer limit is paid for twice: written by the model, read by the grader.
+    expect(maxRunCostUsd("claude-opus-5-5", "Hi {{NAME}}", [testCase], TEST_MAX_TOKENS + 1000) - one).toBeCloseTo(
+      estimateCostUsd("claude-opus-5-5", 0, 1000) + estimateCostUsd(GRADER_MODEL, 1000, 0),
+      8
+    )
   })
 })
 

@@ -6,6 +6,7 @@ import {
   packTestCase,
   parseExampleInput,
   pickBest,
+  resultLines,
   runPackTests,
   untestableReason,
   type PackTestPrompt,
@@ -70,6 +71,23 @@ describe("pickBest", () => {
   })
 })
 
+it("writes one line per model with the score, the reason and the answer", () => {
+  const [haiku, sonnet] = PACK_TEST_MODELS
+  const text = resultLines(
+    prompt("1"),
+    [
+      { model: haiku, outcome: { ...outcome(3, 0.01, "two\nlines"), reason: "Made up a deadline." } },
+      { model: sonnet, outcome: outcome(null) },
+    ],
+    "2026-01-01T00:00:00.000Z"
+  )
+  expect(text.endsWith("\n")).toBe(true)
+  const lines = text.trimEnd().split("\n").map((line) => JSON.parse(line))
+  expect(lines).toHaveLength(2)
+  expect(lines[0]).toMatchObject({ title: "Prompt 1", model: haiku, score: 3, reason: "Made up a deadline.", output: "two\nlines" })
+  expect(lines[1]).toMatchObject({ model: sonnet, score: null, error: "no score" })
+})
+
 describe("runPackTests", () => {
   const prompts = Array.from({ length: 12 }, (_, i) => prompt(String(i)))
 
@@ -99,6 +117,19 @@ describe("runPackTests", () => {
     expect(summary.spentUsd).toBeLessThanOrEqual(budgetUsd)
     expect(summary.saved).toBe(5)
     expect(summary.notRun).toHaveLength(7)
+  })
+
+  it("waits for running prompts when the next one doesn't fit yet", async () => {
+    const most = maxPromptCostUsd(prompts[0])
+    const budgetUsd = most * 1.5
+    const summary = await runPackTests({
+      prompts: prompts.slice(0, 4),
+      budgetUsd,
+      runModel: async () => outcome(8, most / 20),
+      save: async () => {},
+    })
+    expect(summary).toMatchObject({ saved: 4, notRun: [] })
+    expect(summary.spentUsd).toBeLessThanOrEqual(budgetUsd)
   })
 
   it("saves nothing for a prompt no model could be scored on", async () => {
