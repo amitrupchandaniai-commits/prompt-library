@@ -32,6 +32,17 @@ Other options: `--description "..."`, `--core-price 29`, `--kit-price 49` (or `n
 
 Re-running updates prompts by title and adds new ones. It never deletes. Renaming a title therefore adds a second prompt, so delete the old one in Supabase.
 
+## Testing a pack
+
+`npm run test-pack -- my-pack` tries each prompt on Haiku 5.5 and Sonnet 5.5 with its example input, grades both answers from 0 to 10 with the prompt test grader, and saves the best answer, its score and its model. The pack page shows them to anyone who can read the prompt.
+
+It shows the plan and the highest possible cost, and spends nothing, until you add `--run`. It won't start a prompt that could take the total over $3 (`--budget` changes this). Already scored prompts are skipped unless you add `--redo`.
+
+- Example inputs must look like `PRODUCT = wallet; PRICE = $35`, with every variable in the prompt.
+- Give real sample data. An example like "60 pasted bank lines" leaves the model guessing. The script lists these, and `--skip-described` leaves them out.
+- Calls are logged in `ai_usage_log` as `pack_test` and `pack_test_grader`, under no user. They count toward the site-wide daily cap, so users may hit it sooner that day.
+- Editing a prompt or its example input clears its old result.
+
 ## Stripe setup
 
 Do this in test mode (Stripe also calls it a sandbox) first, then again in live mode.

@@ -134,7 +134,7 @@ RLS: users see and write only their own rows. The demo account can read but not 
 ## Packs, Pro and AI Runs (migration 0022)
 
 - **`packs`**: slug, name, description, core and kit prices in US cents (no kit price means no workflow-kit edition), is_published, sort_order.
-- **`pack_prompts`**: pack_id, section (`core|kit`), position, title, purpose, prompt_text, example_input, tip, framework, is_free_sample. Titles are unique within a pack.
+- **`pack_prompts`**: pack_id, section (`core|kit`), position, title, purpose, prompt_text, example_input, tip, framework, is_free_sample, and the test result: example_output, test_score (0–10), best_model (migration 0023; cleared when the prompt or its example input changes). Titles are unique within a pack.
 - **`entitlements`**: who can open what. user_id, pack_id (null = every published pack, for Pro), edition (`core|kit`), source (`purchase|subscription|code`), expires_at (null = never).
 - **`pack_purchases`**, **`subscriptions`**, **`stripe_customers`**, **`stripe_events`**: what Stripe has told the app. `livemode` keeps test and live records apart.
 - **`unlock_code_batches`**, **`unlock_codes`**: single-use codes. Only a SHA-256 hash of each code is stored.
@@ -166,3 +166,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0012_seed_sources.sql` | seeds the 5 verified starter sources |
 | `0021_prompt_tests_and_frameworks.sql` | `prompts.framework` + `framework_parts`, `is_demo_user()`, `prompt_test_cases`, `prompt_test_runs`, `prompt_test_results` |
 | `0022_packs_and_pro.sql` | packs, pack prompts, entitlements, Stripe records, unlock codes and `ai_runs`, with the functions that grant access and reserve AI runs |
+| `0023_pack_prompt_tests.sql` | `example_output`, `test_score` and `best_model` on `pack_prompts` |

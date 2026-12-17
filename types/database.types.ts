@@ -406,8 +406,10 @@ export type Database = {
       }
       pack_prompts: {
         Row: {
+          best_model: string | null
           created_at: string
           example_input: string | null
+          example_output: string | null
           framework: string | null
           id: string
           is_free_sample: boolean
@@ -416,13 +418,16 @@ export type Database = {
           prompt_text: string
           purpose: string | null
           section: string
+          test_score: number | null
           tip: string | null
           title: string
           updated_at: string
         }
         Insert: {
+          best_model?: string | null
           created_at?: string
           example_input?: string | null
+          example_output?: string | null
           framework?: string | null
           id?: string
           is_free_sample?: boolean
@@ -431,13 +436,16 @@ export type Database = {
           prompt_text: string
           purpose?: string | null
           section?: string
+          test_score?: number | null
           tip?: string | null
           title: string
           updated_at?: string
         }
         Update: {
+          best_model?: string | null
           created_at?: string
           example_input?: string | null
+          example_output?: string | null
           framework?: string | null
           id?: string
           is_free_sample?: boolean
@@ -446,6 +454,7 @@ export type Database = {
           prompt_text?: string
           purpose?: string | null
           section?: string
+          test_score?: number | null
           tip?: string | null
           title?: string
           updated_at?: string

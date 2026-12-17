@@ -4,6 +4,7 @@ import { CopyButton } from "@/components/prompts/CopyButton"
 import { UsePromptDialog } from "@/components/prompts/UsePromptDialog"
 import { FRAMEWORKS, isFrameworkId } from "@/lib/frameworks"
 import type { PackPrompt } from "@/lib/queries/packs"
+import { findTestModel } from "@/lib/validations/prompt-tests"
 import { detectVariables } from "@/lib/variables"
 
 export function PackPromptCard({ prompt }: { prompt: PackPrompt }) {
@@ -18,6 +19,7 @@ export function PackPromptCard({ prompt }: { prompt: PackPrompt }) {
               {isFrameworkId(prompt.framework) ? FRAMEWORKS[prompt.framework].name : prompt.framework}
             </Badge>
           )}
+          {prompt.test_score !== null && <Badge variant="outline">Test score {prompt.test_score}/10</Badge>}
         </CardTitle>
         {prompt.purpose && <p className="text-sm text-muted-foreground">{prompt.purpose}</p>}
       </CardHeader>
@@ -34,6 +36,17 @@ export function PackPromptCard({ prompt }: { prompt: PackPrompt }) {
             <p className="mb-1 font-medium">Example input</p>
             <p className="whitespace-pre-wrap text-muted-foreground">{prompt.example_input}</p>
           </div>
+        )}
+        {prompt.example_output && (
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">
+              Example output
+              {prompt.best_model && ` from ${findTestModel(prompt.best_model)?.label ?? prompt.best_model}`}
+            </summary>
+            <div className="mt-2 max-h-96 overflow-auto rounded-md border p-4 whitespace-pre-wrap">
+              {prompt.example_output}
+            </div>
+          </details>
         )}
         {prompt.tip && (
           <div className="text-sm">

@@ -1,0 +1,134 @@
+import { maxRunCostUsd } from "@/lib/prompt-tests/cost"
+import { missingVariables } from "@/lib/prompt-tests/prompts"
+import { forEachLimited, type CaseOutcome } from "@/lib/prompt-tests/run"
+import type { TestCaseInput } from "@/lib/validations/prompt-tests"
+
+/** The models every pack prompt is tried on. */
+export const PACK_TEST_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"] as const
+export const PACK_TEST_BUDGET_USD = 3
+const CONCURRENT_PROMPTS = 4
+
+export type PackTestPrompt = {
+  id: string
+  title: string
+  purpose: string | null
+  prompt_text: string
+  example_input: string | null
+}
+
+/** "PRODUCT = wallet; PRICE = $35." to { PRODUCT: "wallet", PRICE: "$35" }. */
+export function parseExampleInput(text: string): Record<string, string> {
+  const pairs = text
+    .trim()
+    .split(/;\s*(?=[A-Za-z0-9_]+\s*=)/)
+    .flatMap((part) => {
+      const match = part.match(/^\s*([A-Za-z0-9_]+)\s*=\s*([\s\S]*)$/)
+      return match ? [[match[1].toUpperCase(), match[2].trim()] as const] : []
+    })
+  const last = pairs.length - 1
+  // The full stop ends the whole list, not the last value.
+  return Object.fromEntries(pairs.map(([name, value], i) => [name, i === last ? value.replace(/\.$/, "") : value]))
+}
+
+/**
+ * True when the example describes its data ("60 pasted bank lines") instead of
+ * giving it. A model can only guess at that, so the answer makes a poor example.
+ */
+export function describesMissingData(exampleInput: string | null): boolean {
+  return /\bpasted\b/i.test(exampleInput ?? "")
+}
+
+/** Pack prompts have no checklist of their own, so they're all graded on the same points. */
+export function packTestCase(prompt: PackTestPrompt): TestCaseInput {
+  return {
+    name: prompt.title,
+    inputValues: parseExampleInput(prompt.example_input ?? ""),
+    inputText: "",
+    expectedPoints: [
+      ...(prompt.purpose ? [`Does what the prompt is for: ${prompt.purpose}`] : []),
+      "Delivers every part the prompt asks for",
+      "Uses the specific details given in the prompt, not generic advice",
+      "Can be used as it is, with little or no editing",
+    ],
+    bannedContent: ["Facts, names, numbers or claims presented as real that the prompt didn't give"],
+    formatRules: ["Follows every length, count and layout instruction in the prompt"],
+  }
+}
+
+/** Why this prompt can't be tested, or null if it can. */
+export function untestableReason(prompt: PackTestPrompt): string | null {
+  const missing = missingVariables(prompt.prompt_text, packTestCase(prompt))
+  return missing.length > 0 ? `the example input has no value for ${missing.join(", ")}` : null
+}
+
+/** The most it can cost to try one prompt on every model. */
+export function maxPromptCostUsd(prompt: PackTestPrompt): number {
+  const testCase = packTestCase(prompt)
+  return PACK_TEST_MODELS.reduce((sum, model) => sum + maxRunCostUsd(model, prompt.prompt_text, [testCase]), 0)
+}
+
+export type ModelOutcome = { model: string; outcome: CaseOutcome }
+export type BestResult = { model: string; output: string; score: number }
+
+/** Highest score wins; a tie goes to the cheaper answer. Null if nothing was scored. */
+export function pickBest(outcomes: ModelOutcome[]): BestResult | null {
+  const scored = outcomes
+    .filter(({ outcome }) => outcome.score !== null && outcome.output?.trim())
+    .sort((a, b) => b.outcome.score! - a.outcome.score! || a.outcome.costUsd - b.outcome.costUsd)
+  const best = scored[0]
+  return best ? { model: best.model, output: best.outcome.output!, score: best.outcome.score! } : null
+}
+
+export type PackTestSummary = { saved: number; unscored: string[]; notRun: string[]; spentUsd: number }
+
+/**
+ * Tries every prompt on every model and saves the best answer. A prompt only
+ * starts if everything spent, everything still running and the most it could
+ * cost itself all fit in the budget, so the total can't go over.
+ */
+export async function runPackTests(opts: {
+  prompts: PackTestPrompt[]
+  budgetUsd: number
+  runModel: (prompt: PackTestPrompt, testCase: TestCaseInput, model: string) => Promise<CaseOutcome>
+  save: (promptId: string, best: BestResult) => Promise<void>
+  onResult?: (prompt: PackTestPrompt, outcomes: ModelOutcome[], spentUsd: number) => void
+}): Promise<PackTestSummary> {
+  const summary: PackTestSummary = { saved: 0, unscored: [], notRun: [], spentUsd: 0 }
+  let reserved = 0
+  let stopped = false
+  let saveError: unknown
+
+  await forEachLimited(opts.prompts, CONCURRENT_PROMPTS, async (prompt) => {
+    const most = maxPromptCostUsd(prompt)
+    if (stopped || summary.spentUsd + reserved + most > opts.budgetUsd) {
+      stopped = true
+      summary.notRun.push(prompt.title)
+      return
+    }
+    reserved += most
+    const testCase = packTestCase(prompt)
+    const outcomes = await Promise.all(
+      PACK_TEST_MODELS.map(async (model) => ({ model, outcome: await opts.runModel(prompt, testCase, model) }))
+    )
+    reserved -= most
+    summary.spentUsd += outcomes.reduce((sum, { outcome }) => sum + outcome.costUsd, 0)
+
+    const best = pickBest(outcomes)
+    if (best) {
+      try {
+        await opts.save(prompt.id, best)
+        summary.saved += 1
+      } catch (err) {
+        // Answers that can't be saved are wasted money, so don't buy more.
+        // Those already running still get their chance to be saved.
+        stopped = true
+        saveError = err
+      }
+    } else {
+      summary.unscored.push(prompt.title)
+    }
+    opts.onResult?.(prompt, outcomes, summary.spentUsd)
+  })
+  if (saveError) throw saveError
+  return summary
+}
