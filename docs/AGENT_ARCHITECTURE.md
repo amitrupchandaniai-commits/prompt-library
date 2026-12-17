@@ -87,6 +87,16 @@ Everything fetched from the web — page text, RSS descriptions, comments, metad
 
 `sources` table (see DATABASE.md future tables) holds admin-curated entries only — official docs, RSS feeds, public APIs are preferred over scraping. Each source carries a `trust_score` that feeds into quality scoring. Admins can add/edit/disable/approve/block sources; Prompt Scout never adds a source to the registry itself. Scraping, where used, respects `robots.txt`, ToS, and rate limits; the agent never bypasses CAPTCHAs, auth, or paywalls.
 
+### Adding sources
+
+Paste up to 10 addresses in **Sources → Add sources**. `lib/scout/discover.ts` uses the address if it's a feed, then a feed the page links to, then the usual feed addresses, then the page itself. Every request goes through the address checks in `lib/security/safe-url.ts`, and pages are only read where `robots.txt` allows it.
+
+Each run takes the enabled sources that have waited longest: 2 when run by hand (Vercel's 60-second limit) and 8 in the weekly job. A source that can't be fetched still uses its turn and shows the error.
+
+### Techniques
+
+The analysis call also returns up to 3 techniques per article (name, one line, an original example). They go to `scout_techniques` and the **Techniques** page, even when the article isn't worth a whole prompt. They pass the same injection check as fetched content.
+
 ## 6. Cost & Scope Control
 
 Governed by `docs/AI_COST_CONTROL.md` — weekly budget, max candidates (default 250 analyzed), max sources, minimum quality score are all admin-configurable and enforced mid-run (stop non-critical work, save progress, emit a partial report, notify admin) rather than allowed to overrun silently.

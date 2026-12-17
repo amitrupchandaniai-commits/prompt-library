@@ -7,6 +7,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "prompt.version_restored": "Restored a previous prompt version",
   "collection.created": "Created a collection",
   "collection.deleted": "Deleted a collection",
+  "scout_technique.deleted": "Deleted a technique",
   "source.created": "Added a Prompt Scout source",
   "source.enabled": "Enabled a source",
   "source.disabled": "Disabled a source",

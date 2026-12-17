@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge"
 import { AddSourceDialog } from "@/components/scout/AddSourceDialog"
 import { SourceRowActions } from "@/components/scout/SourceRowActions"
 
+// Looking up several pasted addresses can take a while (findSources).
+export const maxDuration = 60
+
 export default async function SourcesPage() {
   await requireAdmin()
   const supabase = await createClient()
@@ -20,8 +23,7 @@ export default async function SourcesPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Sources</h1>
           <p className="mt-1 text-muted-foreground">
-            Approved sources Prompt Scout scans each run. Official docs and RSS feeds are
-            preferred over scraping (docs/AGENT_ARCHITECTURE.md).
+            Blogs, newsletters and pages Prompt Scout reads. Each run takes the ones that have waited longest.
           </p>
         </div>
         <AddSourceDialog />
@@ -48,6 +50,9 @@ export default async function SourcesPage() {
                     ? new Date(source.last_scanned_at).toLocaleString()
                     : "Never"}
                 </p>
+                {source.last_error && (
+                  <p className="mt-1 text-xs text-destructive">Last scan failed: {source.last_error}</p>
+                )}
               </div>
               <SourceRowActions sourceId={source.id} enabled={source.enabled} />
             </CardContent>
@@ -61,7 +66,7 @@ export default async function SourcesPage() {
             <CardTitle className="text-base">No sources yet</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Add an RSS feed, official API, or documentation site for Prompt Scout to scan.
+            Add a blog, newsletter or docs page for Prompt Scout to read.
           </CardContent>
         </Card>
       )}

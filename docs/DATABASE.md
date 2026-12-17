@@ -162,6 +162,10 @@ RLS: users read their own rows; only the server writes, and nothing the demo acc
 
 Pack prompts are edited in the private pack file, not in the app. Improve a flagged one with Prompt Improver, copy the result into the file and run `load-pack` again.
 
+## `scout_techniques` (migration 0027)
+
+name, name_key (unique), description, example, times_seen, run_id, source_id, source_name, source_url, created_at, last_seen_at. Techniques Prompt Scout found, admin only. A technique that turns up again adds one to `times_seen` instead of a new row. `sources.last_error` holds why the last scan failed, or null.
+
 ## `ai_usage_log` (Phase 2, active)
 
 id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owners can read their own rows; only the server writes them. See `docs/AI_COST_CONTROL.md`. `prompt_id` (nullable, migration 0024) links Prompt Tester and prompt test calls to the library prompt they were for.
@@ -188,3 +192,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0024_usage_by_prompt.sql` | `ai_usage_log.prompt_id`, filled in for past prompt test answers |
 | `0025_api_tokens.sql` | `api_tokens`, `api_rate_limits` and the functions that check tokens and search for them |
 | `0026_prompt_feedback.sql` | `prompt_uses`, `prompt_votes` and the functions that record and total them |
+| `0027_scout_techniques.sql` | `scout_techniques`, `sources.last_error` |

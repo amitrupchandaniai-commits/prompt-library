@@ -29,6 +29,18 @@ export const CandidateAnalysisSchema = z.object({
     practicalValue: z.number().min(0).max(100),
   }),
   recommendedAction: z.enum(["publish", "review", "reject"]),
+  techniques: z
+    .array(
+      z.object({
+        name: z.string().describe("The technique's usual name, 2-6 words, e.g. 'Few-shot examples'"),
+        description: z.string().describe("One line: what you do and why it helps"),
+        example: z
+          .string()
+          .describe("A short example prompt you write yourself that uses the technique. Never copy the source's text."),
+      })
+    )
+    .max(3)
+    .describe("Prompting techniques this content actually explains. Empty if there are none."),
 })
 
 export type CandidateAnalysis = z.infer<typeof CandidateAnalysisSchema>
@@ -45,8 +57,9 @@ Never invent facts about the source. Never claim a prompt was tested. Never repr
 
 For the content provided:
 1. Determine whether it actually describes a useful, reasonably novel AI prompting technique, pattern, or workflow — not just AI-related news.
-2. If not useful, set isUseful to false and explain why in rejectionReason; still fill in your best-effort guess for the other fields, they will be discarded.
+2. If not useful, set isUseful to false and explain why in rejectionReason; still fill in your best-effort guess for the other fields except techniques, they will be discarded.
 3. If useful, write an original prompt adaptation, classify it, and score it honestly across all seven dimensions.
 4. Recommend "publish" only for genuinely excellent, ready-to-use results; "review" for good-but-imperfect results; "reject" for anything below a reasonable bar — you are advisory here, a human reviews every candidate regardless.
+5. Separately, list up to 3 prompting techniques the content actually explains, whether or not it's useful as a whole prompt: the technique's usual name, one line on what to do and why it helps, and a short original example. List none if the content only mentions a technique without explaining it.
 
 Return structured JSON matching the required schema.`
