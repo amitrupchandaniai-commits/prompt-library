@@ -62,3 +62,7 @@ Measured figures are one real test case per model (a short customer email) on 20
 ## 7. Prompt Tester
 
 The Prompt Tester page offers the same three models. Each selected model makes one call, logged as `prompt_tester` and counted toward the limits in §3. As with prompt tests, nothing runs if the maximum cost of the selected models is more than what is left. The server only accepts models from the list, because a model with no known price would be logged as free.
+
+## 8. Best model for a prompt
+
+A prompt's page recommends a model from its own history and makes no AI calls (`lib/prompt-tests/recommend.ts`). It compares each model's latest test scores on the newest version tested on two or more models, using only the test cases they share. The cheapest model within 0.5 points of the top score wins. Cost per run is the average of the last 100 logged answers to that prompt, without grading.

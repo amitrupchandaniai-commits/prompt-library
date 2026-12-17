@@ -147,6 +147,7 @@ export async function runPromptTests(promptId: string, model: string): Promise<A
   await forEachLimited(cases, CONCURRENT_CASES, async ({ id, ...testCase }) => {
     const outcome = await runTestCase({
       userId: user.id,
+      promptId,
       promptText: version.prompt_text,
       testCase,
       provider,

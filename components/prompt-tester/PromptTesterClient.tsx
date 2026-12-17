@@ -54,7 +54,7 @@ export function PromptTesterClient({
 
     startTransition(async () => {
       try {
-        const { results: testResults, error } = await runPromptTest(resolvedPromptText, [...selectedModels])
+        const { results: testResults, error } = await runPromptTest(resolvedPromptText, [...selectedModels], promptId)
         if (error !== undefined) {
           toast.error(error)
           return

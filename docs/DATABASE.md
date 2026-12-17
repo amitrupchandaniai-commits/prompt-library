@@ -146,7 +146,7 @@ Pack prompt text is never stored in this repository. See `docs/PACKS_AND_BILLING
 
 ## `ai_usage_log` (Phase 2, active)
 
-id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owners can read their own rows; only the server writes them. See `docs/AI_COST_CONTROL.md`.
+id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_improver|prompt_scout|...`), provider, model, research_run_id (nullable, links a Prompt Scout LLM call back to its run), input_tokens, output_tokens, latency_ms, cost_usd, error (nullable), created_at. RLS: owners can read their own rows; only the server writes them. See `docs/AI_COST_CONTROL.md`. `prompt_id` (nullable, migration 0024) links Prompt Tester and prompt test calls to the library prompt they were for.
 
 ## Migration File Map
 
@@ -167,3 +167,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0021_prompt_tests_and_frameworks.sql` | `prompts.framework` + `framework_parts`, `is_demo_user()`, `prompt_test_cases`, `prompt_test_runs`, `prompt_test_results` |
 | `0022_packs_and_pro.sql` | packs, pack prompts, entitlements, Stripe records, unlock codes and `ai_runs`, with the functions that grant access and reserve AI runs |
 | `0023_pack_prompt_tests.sql` | `example_output`, `test_score` and `best_model` on `pack_prompts` |
+| `0024_usage_by_prompt.sql` | `ai_usage_log.prompt_id`, filled in for past prompt test answers |

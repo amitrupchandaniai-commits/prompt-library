@@ -24,11 +24,14 @@ export type TestResult = {
 /** Returns { error } rather than throwing: Next.js hides thrown messages in production. */
 export async function runPromptTest(
   promptText: string,
-  models: string[]
+  models: string[],
+  promptId?: string
 ): Promise<{ results: TestResult[]; error?: undefined } | { results?: undefined; error: string }> {
   const user = await requireSession()
   const parsed = TesterInputSchema.safeParse({ promptText, models })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the prompt and try again." }
+
+  const ownPromptId = promptId ? await findOwnPrompt(user.id, promptId) : null
 
   const maxCost = parsed.data.models.reduce(
     (sum, model) => sum + estimateMaxCostUsd(model, parsed.data.promptText, TESTER_MAX_TOKENS),
@@ -50,6 +53,7 @@ export async function runPromptTest(
 
       const cost = await logAiUsage({
         userId: user.id,
+        promptId: ownPromptId,
         feature: "prompt_tester",
         provider: result.provider,
         model: result.model,
@@ -84,6 +88,7 @@ export async function runPromptTest(
       const message = outcome.reason instanceof Error ? outcome.reason.message : "Unknown error"
       await logAiUsage({
         userId: user.id,
+        promptId: ownPromptId,
         feature: "prompt_tester",
         provider: selection.provider,
         model: selection.model,
@@ -104,6 +109,13 @@ export async function runPromptTest(
   )
   await finishAiRun(run.runId, outcomes.some((o) => o.status === "fulfilled"))
   return { results }
+}
+
+/** The id if this is one of the user's own prompts, otherwise null. */
+async function findOwnPrompt(userId: string, promptId: string): Promise<string | null> {
+  const supabase = await createClient()
+  const { data } = await supabase.from("prompts").select("id").eq("id", promptId).eq("user_id", userId).maybeSingle()
+  return data?.id ?? null
 }
 
 /** Merges newly-tested model ids into a library prompt's tested_models column (deduped). */

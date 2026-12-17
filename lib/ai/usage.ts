@@ -24,6 +24,8 @@ export async function logAiUsage(entry: {
   latencyMs: number
   error?: string
   researchRunId?: string | null
+  /** The library prompt the call was for, so its page can show what each model costs. */
+  promptId?: string | null
 }) {
   try {
     const costUsd = Math.max(0, estimateCostUsd(entry.model, entry.inputTokens, entry.outputTokens))
@@ -40,6 +42,7 @@ export async function logAiUsage(entry: {
       cost_usd: costUsd,
       error: entry.error ?? null,
       research_run_id: entry.researchRunId ?? null,
+      prompt_id: entry.promptId ?? null,
     })
 
     if (error) console.error("logAiUsage: insert failed", error)

@@ -55,6 +55,7 @@ export type Database = {
           latency_ms: number
           model: string
           output_tokens: number
+          prompt_id: string | null
           provider: string
           research_run_id: string | null
           user_id: string | null
@@ -69,6 +70,7 @@ export type Database = {
           latency_ms?: number
           model: string
           output_tokens?: number
+          prompt_id?: string | null
           provider: string
           research_run_id?: string | null
           user_id?: string | null
@@ -83,11 +85,20 @@ export type Database = {
           latency_ms?: number
           model?: string
           output_tokens?: number
+          prompt_id?: string | null
           provider?: string
           research_run_id?: string | null
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "ai_usage_log_prompt_id_fkey"
+            columns: ["prompt_id"]
+            isOneToOne: false
+            referencedRelation: "prompts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       audit_log: {
         Row: {
