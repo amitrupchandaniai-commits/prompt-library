@@ -21,6 +21,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "prompt_tests.run": "Ran prompt tests",
   "gallery.saved": "Saved a prompt from the gallery",
   "pack.code_redeemed": "Unlocked a pack with a code",
+  "api_token.created": "Created an access token",
+  "api_token.revoked": "Revoked an access token",
   "unlock_codes.created": "Created unlock codes",
 }
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prompt Library</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <form id="connect" class="view" hidden>
+      <h1>Connect your library</h1>
+      <p>
+        Create an access token in
+        <a id="settings-link" target="_blank" rel="noreferrer">Prompt Library settings</a>, then paste it here.
+      </p>
+      <label for="token">Access token</label>
+      <input id="token" type="password" autocomplete="off" required />
+      <button class="primary" type="submit">Connect</button>
+    </form>
+
+    <section id="search" class="view" hidden>
+      <input id="query" type="search" placeholder="Search your prompts" aria-label="Search your prompts" />
+      <ul id="results"></ul>
+      <button id="disconnect" class="link" type="button">Disconnect</button>
+    </section>
+
+    <form id="prompt" class="view" hidden>
+      <button id="back" class="link" type="button">Back to search</button>
+      <h1 id="title"></h1>
+      <div id="variables"></div>
+      <pre id="preview"></pre>
+      <div class="actions">
+        <button class="primary" type="submit">Insert into page</button>
+        <button id="copy" type="button">Copy</button>
+      </div>
+    </form>
+
+    <p id="message" role="status"></p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -6,8 +6,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Stripe webhooks carry no session; they prove who they are with a signature.
+  // These carry no session and check who is calling themselves: Stripe by its
+  // signature, api/mcp and api/library by a personal access token.
   matcher: [
-    "/((?!_next/static|_next/image|api/stripe/webhook|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|api/stripe/webhook|api/mcp|api/library|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 }

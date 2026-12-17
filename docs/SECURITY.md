@@ -46,6 +46,10 @@ AI features have per-user and site-wide limits that are reserved in the database
 - **Unlock codes** are 80 random bits, stored only as SHA-256 hashes, and redeemed under a row lock so each works once.
 - **Pack text never goes in this repository**, which is public. `packs-private/`, `*.xlsx` and `*.csv` are ignored by git.
 
+## 7b. Access Tokens
+
+`/api/mcp` and `/api/library` have no session, so `proxy.ts` skips them and each request must carry a personal access token. Tokens are read-only, stored as hashes, limited to 60 requests a minute per user, and stop working as soon as they're revoked. If a token can't be checked, the request is refused. See `CONNECT_OTHER_TOOLS.md`.
+
 ## 8. Threat Checklist (spec §60) — Phase 1 Coverage
 
 | Threat | Phase 1 status |
