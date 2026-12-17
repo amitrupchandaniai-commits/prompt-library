@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
-import { saveTestCase } from "@/app/(app)/prompts/test-actions"
 import { splitLines } from "@/lib/validations/prompt-tests"
 import type { TestCase } from "@/lib/queries/prompt-tests"
 import { Button } from "@/components/ui/button"
@@ -27,12 +26,12 @@ const CRITERIA = [
 
 /** Mount with a `key` per case so the fields start from that case. */
 export function TestCaseDialog({
-  promptId,
+  save: saveCase,
   variables,
   testCase,
   onClose,
 }: {
-  promptId: string
+  save: (caseId: string | null, input: unknown) => Promise<{ error?: string }>
   variables: string[]
   testCase: TestCase | null
   onClose: () => void
@@ -51,7 +50,7 @@ export function TestCaseDialog({
   function save() {
     startTransition(async () => {
       try {
-        const result = await saveTestCase(promptId, testCase?.id ?? null, {
+        const result = await saveCase(testCase?.id ?? null, {
           name,
           // Only variables the prompt still uses.
           inputValues: Object.fromEntries(variables.map((v) => [v, inputValues[v] ?? ""])),

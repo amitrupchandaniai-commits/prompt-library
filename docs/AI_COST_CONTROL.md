@@ -66,3 +66,17 @@ The Prompt Tester page offers the same three models. Each selected model makes o
 ## 8. Best model for a prompt
 
 A prompt's page recommends a model from its own history and makes no AI calls (`lib/prompt-tests/recommend.ts`). It compares each model's latest test scores on the newest version tested on two or more models, using only the test cases they share. The cheapest model within 0.5 points of the top score wins. Cost per run is the average of the last 100 logged answers to that prompt, without grading.
+
+## 9. Prompt chains
+
+Running a chain makes one AI call per step (2 to 5), logged as `prompt_chain`. Testing one makes that many per test case, logged as `prompt_chain_test`, plus one grading call (`prompt_chain_test_grader`). One press is one AI run, however many steps it has, and it doesn't start if its maximum cost is more than what is left.
+
+The maximum counts every answer at its full length twice: once when it is written, and again when the next step reads it. A chain stops at the first step that fails, so later steps and grading aren't paid for.
+
+| Model | One run, 2 steps | One run, 5 steps | Test run, 5 cases, 2 steps | Test run, 5 cases, 5 steps |
+|---|---|---|---|---|
+| Claude Haiku 5.5 | $0.01 | $0.02 | $0.22 | $0.26 |
+| Claude Sonnet 5.5 | $0.10 | $0.25 | $0.66 | $1.42 |
+| Claude Opus 5.5 | $0.19 | $0.49 | $1.13 | $2.64 |
+
+These are maximums for short prompts, not measurements.

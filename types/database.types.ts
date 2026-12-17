@@ -718,6 +718,224 @@ export type Database = {
           },
         ]
       }
+      prompt_chain_steps: {
+        Row: {
+          chain_id: string
+          id: string
+          input_variable: string | null
+          position: number
+          prompt_id: string | null
+        }
+        Insert: {
+          chain_id: string
+          id?: string
+          input_variable?: string | null
+          position: number
+          prompt_id?: string | null
+        }
+        Update: {
+          chain_id?: string
+          id?: string
+          input_variable?: string | null
+          position?: number
+          prompt_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_chain_steps_chain_id_fkey"
+            columns: ["chain_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_chains"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompt_chain_steps_prompt_id_fkey"
+            columns: ["prompt_id"]
+            isOneToOne: false
+            referencedRelation: "prompts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_chain_test_cases: {
+        Row: {
+          banned_content: string[]
+          chain_id: string
+          created_at: string
+          expected_points: string[]
+          format_rules: string[]
+          id: string
+          input_text: string | null
+          input_values: Json
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          banned_content?: string[]
+          chain_id: string
+          created_at?: string
+          expected_points?: string[]
+          format_rules?: string[]
+          id?: string
+          input_text?: string | null
+          input_values?: Json
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          banned_content?: string[]
+          chain_id?: string
+          created_at?: string
+          expected_points?: string[]
+          format_rules?: string[]
+          id?: string
+          input_text?: string | null
+          input_values?: Json
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_chain_test_cases_chain_id_fkey"
+            columns: ["chain_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_chains"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_chain_test_results: {
+        Row: {
+          case_snapshot: Json
+          cost_usd: number
+          created_at: string
+          error: string | null
+          id: string
+          latency_ms: number
+          reason: string | null
+          run_id: string
+          score: number | null
+          step_outputs: Json
+          test_case_id: string | null
+        }
+        Insert: {
+          case_snapshot: Json
+          cost_usd?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          latency_ms?: number
+          reason?: string | null
+          run_id: string
+          score?: number | null
+          step_outputs?: Json
+          test_case_id?: string | null
+        }
+        Update: {
+          case_snapshot?: Json
+          cost_usd?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          latency_ms?: number
+          reason?: string | null
+          run_id?: string
+          score?: number | null
+          step_outputs?: Json
+          test_case_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_chain_test_results_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_chain_test_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "prompt_chain_test_results_test_case_id_fkey"
+            columns: ["test_case_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_chain_test_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_chain_test_runs: {
+        Row: {
+          chain_id: string
+          created_at: string
+          grader_model: string
+          id: string
+          model: string
+          provider: string
+          steps: Json
+          user_id: string
+          version_number: number
+        }
+        Insert: {
+          chain_id: string
+          created_at?: string
+          grader_model: string
+          id?: string
+          model: string
+          provider: string
+          steps: Json
+          user_id: string
+          version_number?: number
+        }
+        Update: {
+          chain_id?: string
+          created_at?: string
+          grader_model?: string
+          id?: string
+          model?: string
+          provider?: string
+          steps?: Json
+          user_id?: string
+          version_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "prompt_chain_test_runs_chain_id_fkey"
+            columns: ["chain_id"]
+            isOneToOne: false
+            referencedRelation: "prompt_chains"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      prompt_chains: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+        ]
+      }
       prompt_test_cases: {
         Row: {
           banned_content: string[]
@@ -1803,6 +2021,15 @@ export type Database = {
           p_user_id: string
         }
         Returns: boolean
+      }
+      save_prompt_chain: {
+        Args: {
+          p_chain_id: string | null
+          p_description: string | null
+          p_name: string
+          p_steps: Json
+        }
+        Returns: string
       }
       vote_on_prompt: {
         Args: {

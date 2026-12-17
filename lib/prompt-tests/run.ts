@@ -14,13 +14,109 @@ export type CaseOutcome = {
   latencyMs: number
 }
 
+type CallOptions = {
+  /** Null for a run that belongs to no user (the pack test script). */
+  userId: string | null
+  promptId?: string
+  feature: string
+  log: typeof logAiUsage
+}
+
+/** Logs a failed call, with the tokens it used if it was billed, and returns its cost. */
+function logFailure({ userId, promptId, feature, log }: CallOptions, failed: AIProvider, err: unknown): Promise<number> {
+  const usage = err instanceof AIOutputError ? err.usage : { inputTokens: 0, outputTokens: 0, latencyMs: 0 }
+  return log({
+    userId,
+    promptId,
+    feature,
+    provider: failed.name,
+    model: failed.model,
+    ...usage,
+    error: err instanceof Error ? err.message : "Unknown error",
+  })
+}
+
+export type Answer = {
+  text: string | null
+  /** Why the answer can't be used as it is. "failed": there is no answer. */
+  problem: "failed" | "refusal" | "max_tokens" | null
+  costUsd: number
+  latencyMs: number
+}
+
+/** Sends one prompt to the model being tested and logs the call. Never throws. */
+export async function askModel(opts: CallOptions & { prompt: string; provider: AIProvider }): Promise<Answer> {
+  const { userId, promptId, feature, log, prompt, provider } = opts
+  try {
+    const answer = await provider.generateText({ prompt, maxTokens: TEST_MAX_TOKENS, effort: "medium" })
+    const costUsd = await log({
+      userId,
+      promptId,
+      feature,
+      provider: answer.provider,
+      model: answer.model,
+      inputTokens: answer.inputTokens,
+      outputTokens: answer.outputTokens,
+      latencyMs: answer.latencyMs,
+    })
+    return {
+      text: answer.text,
+      problem: answer.stopReason === "complete" ? null : answer.stopReason,
+      costUsd,
+      latencyMs: answer.latencyMs,
+    }
+  } catch (err) {
+    return { text: null, problem: "failed", costUsd: await logFailure(opts, provider, err), latencyMs: 0 }
+  }
+}
+
+/** Scores an answer against a test case's checklist and logs the call. Never throws. */
+export async function gradeAnswer(
+  opts: CallOptions & { sentPrompt: string; output: string; testCase: TestCaseInput; grader: AIProvider }
+): Promise<Pick<CaseOutcome, "score" | "reason" | "error" | "costUsd">> {
+  const { userId, promptId, feature, log, sentPrompt, output, testCase, grader } = opts
+  try {
+    const grade = await grader.generateStructured({
+      system: GRADER_SYSTEM,
+      prompt: buildGraderPrompt(sentPrompt, output, testCase),
+      schema: GradeSchema,
+      schemaName: "prompt_test_grade",
+      maxTokens: GRADER_MAX_TOKENS,
+      effort: "low",
+    })
+    const costUsd = await log({
+      userId,
+      promptId,
+      feature,
+      provider: grade.provider,
+      model: grade.model,
+      inputTokens: grade.inputTokens,
+      outputTokens: grade.outputTokens,
+      latencyMs: grade.latencyMs,
+    })
+    return { score: grade.data.score, reason: grade.data.reason, error: null, costUsd }
+  } catch (err) {
+    return {
+      score: null,
+      reason: null,
+      error: "The grader couldn't score this answer. Please try again.",
+      costUsd: await logFailure(opts, grader, err),
+    }
+  }
+}
+
+const NOT_SCORED = {
+  failed: "The model couldn't be reached. Please try again.",
+  refusal: "The model declined to answer, so this case wasn't scored.",
+  max_tokens: "The answer hit the length limit and was cut off, so it wasn't scored.",
+} as const
+
 /**
  * Runs one test case: the tested model answers, then the grader scores it.
  * Both calls are logged to ai_usage_log. Never throws — a case that can't be
  * scored comes back with `error` set and a null score, never a made-up one.
  */
 export async function runTestCase(opts: {
-  /** Null for a run that belongs to no user (the pack test script). */
   userId: string | null
   promptId?: string
   promptText: string
@@ -31,74 +127,25 @@ export async function runTestCase(opts: {
 }): Promise<CaseOutcome> {
   const { userId, promptId, promptText, testCase, provider, grader, log } = opts
   const sentPrompt = buildTestPrompt(promptText, testCase)
-  const outcome: CaseOutcome = { output: null, score: null, reason: null, error: null, costUsd: 0, latencyMs: 0 }
+  const answer = await askModel({ userId, promptId, feature: "prompt_test", log, prompt: sentPrompt, provider })
+  const base = { output: answer.text, costUsd: answer.costUsd, latencyMs: answer.latencyMs }
 
-  const logFailure = async (feature: string, failed: AIProvider, err: unknown) => {
-    const usage = err instanceof AIOutputError ? err.usage : { inputTokens: 0, outputTokens: 0, latencyMs: 0 }
-    outcome.costUsd += await log({
-      userId,
-      promptId,
-      feature,
-      provider: failed.name,
-      model: failed.model,
-      ...usage,
-      error: err instanceof Error ? err.message : "Unknown error",
-    })
+  if (answer.problem) return { ...base, score: null, reason: null, error: NOT_SCORED[answer.problem] }
+  if (!answer.text?.trim()) {
+    return { ...base, score: 0, reason: "The model returned an empty answer.", error: null }
   }
 
-  try {
-    const answer = await provider.generateText({ prompt: sentPrompt, maxTokens: TEST_MAX_TOKENS, effort: "medium" })
-    outcome.latencyMs = answer.latencyMs
-    outcome.output = answer.text
-    outcome.costUsd += await log({
-      userId,
-      promptId,
-      feature: "prompt_test",
-      provider: answer.provider,
-      model: answer.model,
-      inputTokens: answer.inputTokens,
-      outputTokens: answer.outputTokens,
-      latencyMs: answer.latencyMs,
-    })
-    if (answer.stopReason === "refusal") {
-      return { ...outcome, error: "The model declined to answer, so this case wasn't scored." }
-    }
-    if (answer.stopReason === "max_tokens") {
-      return { ...outcome, error: "The answer hit the length limit and was cut off, so it wasn't scored." }
-    }
-  } catch (err) {
-    await logFailure("prompt_test", provider, err)
-    return { ...outcome, error: "The model couldn't be reached. Please try again." }
-  }
-
-  if (!outcome.output?.trim()) {
-    return { ...outcome, score: 0, reason: "The model returned an empty answer." }
-  }
-
-  try {
-    const grade = await grader.generateStructured({
-      system: GRADER_SYSTEM,
-      prompt: buildGraderPrompt(sentPrompt, outcome.output, testCase),
-      schema: GradeSchema,
-      schemaName: "prompt_test_grade",
-      maxTokens: GRADER_MAX_TOKENS,
-      effort: "low",
-    })
-    outcome.costUsd += await log({
-      userId,
-      promptId,
-      feature: "prompt_test_grader",
-      provider: grade.provider,
-      model: grade.model,
-      inputTokens: grade.inputTokens,
-      outputTokens: grade.outputTokens,
-      latencyMs: grade.latencyMs,
-    })
-    return { ...outcome, score: grade.data.score, reason: grade.data.reason }
-  } catch (err) {
-    await logFailure("prompt_test_grader", grader, err)
-    return { ...outcome, error: "The grader couldn't score this answer. Please try again." }
-  }
+  const grade = await gradeAnswer({
+    userId,
+    promptId,
+    feature: "prompt_test_grader",
+    log,
+    sentPrompt,
+    output: answer.text,
+    testCase,
+    grader,
+  })
+  return { ...base, ...grade, costUsd: answer.costUsd + grade.costUsd }
 }
 
 /** Runs `worker` over `items`, at most `limit` at a time. */

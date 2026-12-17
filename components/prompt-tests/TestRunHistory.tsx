@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { toast } from "sonner"
 import { ChevronDown, ChevronRight, TrendingDown } from "lucide-react"
-import { getTestRunOutputs } from "@/app/(app)/prompts/test-actions"
 import { averageScore, scoreChanges, scoreMatrix, type TestRun } from "@/lib/prompt-tests/compare"
 import { findTestModel } from "@/lib/validations/prompt-tests"
 import { Badge } from "@/components/ui/badge"
@@ -15,7 +14,9 @@ export const modelName = (model: string) => findTestModel(model)?.label ?? model
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
-export function TestRunHistory({ runs }: { runs: TestRun[] }) {
+type LoadOutputs = (runId: string) => Promise<Record<string, string>>
+
+export function TestRunHistory({ runs, loadOutputs }: { runs: TestRun[]; loadOutputs: LoadOutputs }) {
   const [openRunId, setOpenRunId] = useState<string | null>(runs[0]?.id ?? null)
   const { models, rows } = scoreMatrix(runs)
 
@@ -72,6 +73,7 @@ export function TestRunHistory({ runs }: { runs: TestRun[] }) {
             key={run.id}
             run={run}
             runs={runs}
+            loadOutputs={loadOutputs}
             open={openRunId === run.id}
             onToggle={() => setOpenRunId((id) => (id === run.id ? null : run.id))}
           />
@@ -84,11 +86,13 @@ export function TestRunHistory({ runs }: { runs: TestRun[] }) {
 function RunRow({
   run,
   runs,
+  loadOutputs,
   open,
   onToggle,
 }: {
   run: TestRun
   runs: TestRun[]
+  loadOutputs: LoadOutputs
   open: boolean
   onToggle: () => void
 }) {
@@ -102,7 +106,7 @@ function RunRow({
   async function showAnswers() {
     setLoading(true)
     try {
-      setOutputs(await getTestRunOutputs(run.id))
+      setOutputs(await loadOutputs(run.id))
     } catch {
       toast.error("Couldn't load the answers. Please try again.")
     } finally {

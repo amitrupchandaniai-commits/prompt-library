@@ -8,7 +8,7 @@ export const TEST_MAX_TOKENS = 4096
 export const GRADER_MAX_TOKENS = 2048
 
 /** Request wrapping and the grader's JSON schema, on top of the visible text. */
-const OVERHEAD_TOKENS = 400
+export const OVERHEAD_TOKENS = 400
 
 /** The most a run can cost: every answer and every grading using its full output limit. */
 export function maxRunCostUsd(model: string, promptText: string, cases: TestCaseInput[]): number {
