@@ -12,6 +12,21 @@ export function summarizeAccess(rows: EntitlementRow[], now = new Date()) {
   return { isPro: active.some((r) => r.pack_id === null), owned }
 }
 
+/**
+ * Whether the user has this prompt by owning it, through Pro or as a free
+ * sample. The admin can read prompts they don't have, to preview a pack.
+ */
+export function hasPackPrompt(
+  prompt: { section: string; is_free_sample: boolean },
+  access: { owned: Edition | undefined; isPro: boolean; isPublished: boolean }
+): boolean {
+  return (
+    access.owned === "kit" ||
+    (access.owned === "core" && prompt.section === "core") ||
+    (access.isPublished && (access.isPro || prompt.is_free_sample))
+  )
+}
+
 type Prices = { core_price_cents: number; kit_price_cents: number | null }
 
 /** Null if it isn't for sale to this user. Core owners pay only the difference for the kits. */

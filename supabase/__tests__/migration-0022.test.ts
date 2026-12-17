@@ -64,8 +64,9 @@ beforeEach(async () => {
 })
 
 describe("who can read pack prompts", () => {
-  it("shows only published free samples to signed-in users, the admin and the demo account", async () => {
-    for (const who of [USER, ADMIN, DEMO]) expect(await titles(who)).toEqual(["one free"])
+  // The admin can preview everything since 0029: see its test.
+  it("shows only published free samples to signed-in users and the demo account", async () => {
+    for (const who of [USER, DEMO]) expect(await titles(who)).toEqual(["one free"])
     await expect(titles("anon")).rejects.toThrow(/permission denied/)
   })
 
