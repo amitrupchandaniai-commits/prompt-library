@@ -11,15 +11,20 @@ export const GRADER_MAX_TOKENS = 2048
 export const OVERHEAD_TOKENS = 400
 
 /** The most a run can cost: every answer and every grading using its full output limit. */
-export function maxRunCostUsd(model: string, promptText: string, cases: TestCaseInput[]): number {
+export function maxRunCostUsd(
+  model: string,
+  promptText: string,
+  cases: TestCaseInput[],
+  maxTokens = TEST_MAX_TOKENS
+): number {
   return cases.reduce((total, testCase) => {
     const sentPrompt = buildTestPrompt(promptText, testCase)
     const testInput = upperBoundTokens(sentPrompt) + OVERHEAD_TOKENS
     const graderInput =
-      upperBoundTokens(GRADER_SYSTEM + buildGraderPrompt(sentPrompt, "", testCase)) + TEST_MAX_TOKENS + OVERHEAD_TOKENS
+      upperBoundTokens(GRADER_SYSTEM + buildGraderPrompt(sentPrompt, "", testCase)) + maxTokens + OVERHEAD_TOKENS
     return (
       total +
-      estimateCostUsd(model, testInput, TEST_MAX_TOKENS) +
+      estimateCostUsd(model, testInput, maxTokens) +
       estimateCostUsd(GRADER_MODEL, graderInput, GRADER_MAX_TOKENS)
     )
   }, 0)

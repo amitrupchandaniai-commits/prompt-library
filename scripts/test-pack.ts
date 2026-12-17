@@ -3,6 +3,10 @@
 // database named in .env.local. Needs the service role key, so only the admin
 // can run it.
 //
+// Every score, with the grader's reason and the full answer, is also added to
+// packs-private/test-results/<pack-slug>.jsonl. Git ignores that folder: it
+// holds paid pack text and this repository is public.
+//
 // Shows the plan and the most it could cost unless you add --run.
 //
 //   npm run test-pack -- small-business
@@ -13,6 +17,7 @@
 //          --redo       also prompts that already have a score
 //          --skip-described   leave out prompts whose example describes its
 //                             data ("pasted list") instead of giving it
+import { appendFileSync, mkdirSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { getAIProvider } from "@/lib/ai"
 import { logAiUsage } from "@/lib/ai/usage"
@@ -20,7 +25,9 @@ import {
   describesMissingData,
   maxPromptCostUsd,
   PACK_TEST_BUDGET_USD,
+  PACK_TEST_MAX_TOKENS,
   PACK_TEST_MODELS,
+  resultLines,
   runPackTests,
   untestableReason,
 } from "@/lib/pack-tests"
@@ -88,6 +95,12 @@ async function main() {
     return
   }
 
+  // Made before anything is spent, so a folder that can't be written costs nothing.
+  const resultsDir = "packs-private/test-results"
+  mkdirSync(resultsDir, { recursive: true })
+  const resultsFile = `${resultsDir}/${slug}.jsonl`
+  appendFileSync(resultsFile, "")
+
   const grader = getAIProvider("anthropic", GRADER_MODEL)
   const summary = await runPackTests({
     prompts,
@@ -100,6 +113,7 @@ async function main() {
         testCase,
         provider: getAIProvider("anthropic", model),
         grader,
+        maxTokens: PACK_TEST_MAX_TOKENS,
         log: (entry) =>
           logAiUsage({ ...entry, feature: entry.feature === "prompt_test" ? "pack_test" : "pack_test_grader" }),
       }),
@@ -111,12 +125,15 @@ async function main() {
       if (error) throw new Error(`Couldn't save a result, so the run stopped early: ${error.message}`)
     },
     onResult: (prompt, outcomes, spentUsd) => {
-      const scores = outcomes.map(({ model, outcome }) => `${model} ${outcome.score ?? outcome.error}`).join(", ")
-      console.log(`$${spentUsd.toFixed(3)}  ${prompt.title}: ${scores}`)
+      appendFileSync(resultsFile, resultLines(prompt, outcomes, new Date().toISOString()))
+      console.log(`$${spentUsd.toFixed(3)}  ${prompt.title}`)
+      for (const { model, outcome } of outcomes) {
+        console.log(`  ${model} ${outcome.score ?? "no score"}: ${outcome.reason ?? outcome.error}`)
+      }
     },
   })
 
-  console.log(`\nSaved ${summary.saved}. Spent $${summary.spentUsd.toFixed(2)}.`)
+  console.log(`\nSaved ${summary.saved}. Spent $${summary.spentUsd.toFixed(2)}. Reasons and answers: ${resultsFile}`)
   if (summary.unscored.length > 0) console.log(`No score, nothing saved: ${summary.unscored.join(", ")}`)
   if (summary.notRun.length > 0) console.log(`Stopped at the budget. Not run: ${summary.notRun.join(", ")}`)
 }

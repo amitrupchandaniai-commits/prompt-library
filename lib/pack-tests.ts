@@ -6,6 +6,8 @@ import type { TestCaseInput } from "@/lib/validations/prompt-tests"
 /** The models every pack prompt is tried on. */
 export const PACK_TEST_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"] as const
 export const PACK_TEST_BUDGET_USD = 3
+/** Higher than in the app: thinking counts too, and a puzzle like a staff rota needs a lot of it. */
+export const PACK_TEST_MAX_TOKENS = 16_000
 const CONCURRENT_PROMPTS = 4
 
 export type PackTestPrompt = {
@@ -64,7 +66,10 @@ export function untestableReason(prompt: PackTestPrompt): string | null {
 /** The most it can cost to try one prompt on every model. */
 export function maxPromptCostUsd(prompt: PackTestPrompt): number {
   const testCase = packTestCase(prompt)
-  return PACK_TEST_MODELS.reduce((sum, model) => sum + maxRunCostUsd(model, prompt.prompt_text, [testCase]), 0)
+  return PACK_TEST_MODELS.reduce(
+    (sum, model) => sum + maxRunCostUsd(model, prompt.prompt_text, [testCase], PACK_TEST_MAX_TOKENS),
+    0
+  )
 }
 
 export type ModelOutcome = { model: string; outcome: CaseOutcome }
@@ -79,12 +84,21 @@ export function pickBest(outcomes: ModelOutcome[]): BestResult | null {
   return best ? { model: best.model, output: best.outcome.output!, score: best.outcome.score! } : null
 }
 
+/** One JSON line per model: its score, the grader's reason and the full answer. */
+export function resultLines(prompt: PackTestPrompt, outcomes: ModelOutcome[], testedAt: string): string {
+  return outcomes
+    .map(({ model, outcome }) => JSON.stringify({ testedAt, title: prompt.title, model, ...outcome }) + "\n")
+    .join("")
+}
+
 export type PackTestSummary = { saved: number; unscored: string[]; notRun: string[]; spentUsd: number }
 
 /**
  * Tries every prompt on every model and saves the best answer. A prompt only
  * starts if everything spent, everything still running and the most it could
- * cost itself all fit in the budget, so the total can't go over.
+ * cost itself all fit in the budget, so the total can't go over. If it doesn't
+ * fit yet, it waits for a running prompt to finish: most cost far less than
+ * their maximum.
  */
 export async function runPackTests(opts: {
   prompts: PackTestPrompt[]
@@ -97,14 +111,9 @@ export async function runPackTests(opts: {
   let reserved = 0
   let stopped = false
   let saveError: unknown
+  const running = new Set<Promise<void>>()
 
-  await forEachLimited(opts.prompts, CONCURRENT_PROMPTS, async (prompt) => {
-    const most = maxPromptCostUsd(prompt)
-    if (stopped || summary.spentUsd + reserved + most > opts.budgetUsd) {
-      stopped = true
-      summary.notRun.push(prompt.title)
-      return
-    }
+  const testOne = async (prompt: PackTestPrompt, most: number) => {
     reserved += most
     const testCase = packTestCase(prompt)
     const outcomes = await Promise.all(
@@ -128,6 +137,24 @@ export async function runPackTests(opts: {
       summary.unscored.push(prompt.title)
     }
     opts.onResult?.(prompt, outcomes, summary.spentUsd)
+  }
+
+  await forEachLimited(opts.prompts, CONCURRENT_PROMPTS, async (prompt) => {
+    const most = maxPromptCostUsd(prompt)
+    const fits = () => summary.spentUsd + reserved + most <= opts.budgetUsd
+    while (!stopped && !fits() && running.size > 0) await Promise.race(running)
+    if (stopped || !fits()) {
+      stopped = true
+      summary.notRun.push(prompt.title)
+      return
+    }
+    const test = testOne(prompt, most)
+    running.add(test)
+    try {
+      await test
+    } finally {
+      running.delete(test)
+    }
   })
   if (saveError) throw saveError
   return summary

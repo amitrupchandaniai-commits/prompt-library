@@ -45,10 +45,12 @@ export type Answer = {
 }
 
 /** Sends one prompt to the model being tested and logs the call. Never throws. */
-export async function askModel(opts: CallOptions & { prompt: string; provider: AIProvider }): Promise<Answer> {
-  const { userId, promptId, feature, log, prompt, provider } = opts
+export async function askModel(
+  opts: CallOptions & { prompt: string; provider: AIProvider; maxTokens?: number }
+): Promise<Answer> {
+  const { userId, promptId, feature, log, prompt, provider, maxTokens = TEST_MAX_TOKENS } = opts
   try {
-    const answer = await provider.generateText({ prompt, maxTokens: TEST_MAX_TOKENS, effort: "medium" })
+    const answer = await provider.generateText({ prompt, maxTokens, effort: "medium" })
     const costUsd = await log({
       userId,
       promptId,
@@ -124,10 +126,12 @@ export async function runTestCase(opts: {
   provider: AIProvider
   grader: AIProvider
   log: typeof logAiUsage
+  /** The answer's output limit, thinking included. */
+  maxTokens?: number
 }): Promise<CaseOutcome> {
-  const { userId, promptId, promptText, testCase, provider, grader, log } = opts
+  const { userId, promptId, promptText, testCase, provider, grader, log, maxTokens } = opts
   const sentPrompt = buildTestPrompt(promptText, testCase)
-  const answer = await askModel({ userId, promptId, feature: "prompt_test", log, prompt: sentPrompt, provider })
+  const answer = await askModel({ userId, promptId, feature: "prompt_test", log, prompt: sentPrompt, provider, maxTokens })
   const base = { output: answer.text, costUsd: answer.costUsd, latencyMs: answer.latencyMs }
 
   if (answer.problem) return { ...base, score: null, reason: null, error: NOT_SCORED[answer.problem] }
