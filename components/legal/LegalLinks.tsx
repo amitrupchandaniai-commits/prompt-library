@@ -33,7 +33,6 @@ export function LegalNote({ className }: { className?: string }) {
 }
 
 export function SupportEmail() {
-  if (!SUPPORT_EMAIL) return <strong>[support email to be added]</strong>
   return (
     <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary underline underline-offset-4">
       {SUPPORT_EMAIL}

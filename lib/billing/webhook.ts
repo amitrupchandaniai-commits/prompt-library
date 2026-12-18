@@ -35,7 +35,10 @@ export async function handleStripeEvent(stripe: Stripe, supabase: Service, event
       break
     case "charge.refunded":
       // A partial refund keeps access.
-      if (event.data.object.refunded) await setPurchaseStatus(supabase, event.data.object.payment_intent, "refunded")
+      if (event.data.object.refunded) {
+        await setPurchaseStatus(supabase, event.data.object.payment_intent, "refunded")
+        await cancelRefundedSubscription(stripe, supabase, event.data.object.payment_intent)
+      }
       break
     case "charge.dispute.created":
     case "charge.dispute.closed": {
@@ -68,6 +71,28 @@ async function setPurchaseStatus(
     await supabase.rpc("set_purchase_status", { p_payment_intent_id: id, p_status: status }),
     "set_purchase_status failed"
   )
+}
+
+/**
+ * A Pro payment refunded in full ends Pro at once, as the refund policy says.
+ * Cancelling in Stripe also stops the next renewal. Does nothing for a payment
+ * that wasn't for a subscription this app created.
+ */
+async function cancelRefundedSubscription(stripe: Stripe, supabase: Service, paymentIntent: string | { id: string } | null) {
+  const id = idOf(paymentIntent)
+  if (!id) return
+  const payments = await stripe.invoicePayments.list({ payment: { type: "payment_intent", payment_intent: id }, limit: 1 })
+  const invoiceId = idOf(payments.data[0]?.invoice)
+  if (!invoiceId) return
+  const invoice = await stripe.invoices.retrieve(invoiceId)
+  const subscriptionId = idOf(invoice.parent?.subscription_details?.subscription)
+  if (!subscriptionId) return
+
+  const sub = await stripe.subscriptions.retrieve(subscriptionId)
+  if (!sub.metadata.user_id) return
+  // Already over: cancelling again would be an error, and it may be a retry.
+  if (sub.status !== "canceled" && sub.status !== "incomplete_expired") await stripe.subscriptions.cancel(subscriptionId)
+  await syncSubscription(stripe, supabase, subscriptionId)
 }
 
 /** Test payments only count for the admin, whatever route they came in by. */

@@ -110,19 +110,6 @@ export default async function SettingsPage({
           </CardContent>
         </Card>
       )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            Prompt Scout
-            <Badge variant="outline">Not configured</Badge>
-          </CardTitle>
-          <CardDescription>
-            Weekly research schedule, quality thresholds, and AI budget. Ships in Phase 4 — see
-            docs/AGENT_ARCHITECTURE.md.
-          </CardDescription>
-        </CardHeader>
-      </Card>
     </div>
   )
 }

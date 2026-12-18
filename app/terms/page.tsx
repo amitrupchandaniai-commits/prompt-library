@@ -41,6 +41,7 @@ export default function TermsPage() {
       <h2 className="pt-2 text-lg font-semibold">Paying</h2>
       <ul className="list-disc space-y-2 pl-5">
         <li>Prices are in US dollars. The pack or plan page shows the price before you pay.</li>
+        <li>Prices shown do not include VAT. If VAT applies, it is shown before you pay.</li>
         <li>
           Stripe takes the payment for us. We never see or store your card number. If your card is in another currency,
           your bank sets the exchange rate and may add a fee.
