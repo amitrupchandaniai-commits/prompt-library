@@ -2,6 +2,7 @@ import Link from "next/link"
 import { startPro } from "@/app/(app)/billing-actions"
 import { BillingForm } from "@/components/billing/BillingForm"
 import { Notice } from "@/components/billing/Notice"
+import { LegalNote } from "@/components/legal/LegalLinks"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FREE_MONTHLY_RUNS, PRO_MONTHLY_CAP_USD } from "@/lib/ai/limits"
 import { couponTerms } from "@/lib/billing/credit"
@@ -106,6 +107,8 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
           </CardContent>
         </Card>
       </div>
+
+      <LegalNote />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/dal"
+import { isAdmin, requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -26,6 +26,7 @@ export default async function SettingsPage({
   const user = await requireSession()
   const supabase = await createClient()
   const params = await searchParams
+  const admin = await isAdmin()
 
   const [{ data: profile }, { data: googleIntegration }, { data: tokens }] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
@@ -66,46 +67,49 @@ export default async function SettingsPage({
         isDemo={isDemoUser(user)}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            Google Integration
-            <Badge variant={googleIntegration ? "default" : "outline"}>
-              {googleIntegration ? "Connected" : "Not connected"}
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Sync Prompt Scout candidates to Google Sheets and weekly reports to Google Drive.
-            See docs/GOOGLE_INTEGRATION.md.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {googleError && <p className="text-sm text-destructive">{googleError}</p>}
+      {/* Admin only until the Google app behind it is open to the public. */}
+      {admin && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              Google Integration
+              <Badge variant={googleIntegration ? "default" : "outline"}>
+                {googleIntegration ? "Connected" : "Not connected"}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              Sync Prompt Scout candidates to Google Sheets and weekly reports to Google Drive.
+              See docs/GOOGLE_INTEGRATION.md.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {googleError && <p className="text-sm text-destructive">{googleError}</p>}
 
-          {googleIntegration ? (
-            <>
-              {googleIntegration.spreadsheet_id && (
-                <a
-                  href={`https://docs.google.com/spreadsheets/d/${googleIntegration.spreadsheet_id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block text-sm text-primary underline underline-offset-4"
-                >
-                  Open &quot;Prompt Library — AI Research&quot; spreadsheet
-                </a>
-              )}
-              <GoogleReviewSyncToggle
-                defaultChecked={googleIntegration.sheets_review_sync_enabled}
-              />
-              <DisconnectGoogleButton />
-            </>
-          ) : (
-            <a href="/api/google/connect" className={buttonVariants({ variant: "default" })}>
-              Connect Google
-            </a>
-          )}
-        </CardContent>
-      </Card>
+            {googleIntegration ? (
+              <>
+                {googleIntegration.spreadsheet_id && (
+                  <a
+                    href={`https://docs.google.com/spreadsheets/d/${googleIntegration.spreadsheet_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block text-sm text-primary underline underline-offset-4"
+                  >
+                    Open &quot;Prompt Library — AI Research&quot; spreadsheet
+                  </a>
+                )}
+                <GoogleReviewSyncToggle
+                  defaultChecked={googleIntegration.sheets_review_sync_enabled}
+                />
+                <DisconnectGoogleButton />
+              </>
+            ) : (
+              <a href="/api/google/connect" className={buttonVariants({ variant: "default" })}>
+                Connect Google
+              </a>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

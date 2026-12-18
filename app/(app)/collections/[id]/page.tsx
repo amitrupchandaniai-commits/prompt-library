@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { requireSession } from "@/lib/dal"
+import { isAdmin, requireSession } from "@/lib/dal"
 import { getCollectionById } from "@/lib/queries/collections"
 import { Card, CardContent } from "@/components/ui/card"
 import { DeleteCollectionButton } from "@/components/collections/DeleteCollectionButton"
@@ -28,7 +28,7 @@ export default async function CollectionDetailPage({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <ExportMenu scope="collection" id={collection.id} />
+          <ExportMenu scope="collection" id={collection.id} canSaveToDrive={await isAdmin()} />
           <DeleteCollectionButton collectionId={collection.id} />
         </div>
       </div>
