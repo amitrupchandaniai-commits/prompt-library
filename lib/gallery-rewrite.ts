@@ -28,6 +28,8 @@ export const ANSWER_MAX_TOKENS = 8000
 export const GALLERY_FEATURES = ["gallery_rewrite", "gallery_test", "gallery_test_grader"] as const
 /** Categories worked on at once. Prompts in one category go one at a time, so each sees the ones before it. */
 const CONCURRENT = 3
+/** A rewrite refused by the checks is asked for once more before the row is given up on. */
+const REWRITE_RETRIES = 1
 
 export const FACTS_RULE =
   "Use only the facts I gave you. If something is missing, write [ADD: what's needed] instead of making it up."
@@ -170,10 +172,9 @@ export function formatExampleInput(values: Rewrite["exampleValues"]): string {
   return joined.endsWith(".") ? joined : joined + "."
 }
 
-/** What makes two example names feel the same: their first real word. */
+/** Two example names are the same if their letters and digits match, whatever the case or punctuation. */
 export function nameKey(name: string): string {
-  const words = name.toLowerCase().match(/[a-z0-9]+/g) ?? []
-  return words.find((word) => word !== "the" && word !== "a") ?? ""
+  return (name.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(" ")
 }
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -193,7 +194,7 @@ export function rewriteProblems(rewrite: Rewrite, brief: Pick<RewriteBrief, "tak
   const key = nameKey(rewrite.exampleName)
   if (!key) problems.push("the example has no name")
   else if (brief.usedNames.some((used) => nameKey(used) === key)) {
-    problems.push(`the example name "${rewrite.exampleName.trim()}" starts like one already used`)
+    problems.push(`the example name "${rewrite.exampleName.trim()}" is already used`)
   }
 
   const starts = SECTIONS.map((label) => text.search(new RegExp(`^${label}:`, "m")))
@@ -242,7 +243,7 @@ export function asTestPrompt(id: string, rewrite: Rewrite): PackTestPrompt {
 }
 
 /**
- * The most one prompt can cost: the rewrite, and an answer and a grading on
+ * The most one prompt can cost: the rewrite and its retry, and an answer and a grading on
  * each answer model, all using their full limits, with the longest prompt,
  * example and list of other prompts allowed.
  */
@@ -251,11 +252,12 @@ export function maxGalleryPromptCostUsd(row: GalleryRow, category: string): numb
   // Up to MAX_TAKEN titles and descriptions, and a few hundred used names.
   const listsTokens = upperBoundTokens("x".repeat(MAX_TAKEN * 300 + 8000))
   const rewriteInput = upperBoundTokens(REWRITE_SYSTEM + buildRewritePrompt(row, category, brief)) + listsTokens + OVERHEAD_TOKENS
+  const rewrites = 1 + REWRITE_RETRIES
   const answerInput = upperBoundTokens("x".repeat(MAX_PROMPT_CHARS + MAX_EXAMPLE_CHARS)) + OVERHEAD_TOKENS
   // The grader reads the sent prompt, the answer and its own checklist.
   const graderInput = answerInput + ANSWER_MAX_TOKENS + 1000
   return (
-    estimateCostUsd(REWRITE_MODEL, rewriteInput, REWRITE_MAX_TOKENS) +
+    rewrites * estimateCostUsd(REWRITE_MODEL, rewriteInput, REWRITE_MAX_TOKENS) +
     ANSWER_MODELS.reduce(
       (sum, model) =>
         sum +
@@ -303,14 +305,24 @@ export async function rewriteOne(opts: {
 
 export type GalleryResult = {
   row: GalleryRow
+  /** The kind of business its example was set in. */
+  setting: string
   /** "saved": the row was changed. Anything else: it was left exactly as it was. */
-  status: "saved" | "rewrite_failed" | "invalid" | "unscored"
+  status: "saved" | "rewrite_failed" | "invalid" | "unscored" | "not_better"
   problems: string[]
   rewrite: Rewrite | null
   /** One per answer model. Empty if the rewrite never got as far as a test. */
   outcomes: ModelOutcome[]
   best: BestResult | null
   costUsd: number
+}
+
+/** One row to rewrite. `current` is set when it's a prompt that was rewritten before and is being done again. */
+export type GalleryJob = GalleryRow & {
+  category: string
+  current?: TakenPrompt & { score: number | null }
+  /** Use this setting for the example instead of the next one in turn. */
+  setting?: string
 }
 
 export type GallerySummary = { results: GalleryResult[]; notRun: string[]; spentUsd: number }
@@ -321,7 +333,7 @@ export type GallerySummary = { results: GalleryResult[]; notRun: string[]; spent
  * all fit in the budget, so the total can't go over it.
  */
 export async function rewriteGallery(opts: {
-  rows: (GalleryRow & { category: string })[]
+  rows: GalleryJob[]
   /** Where in EXAMPLE_SETTINGS the first row starts, so a later run carries on from an earlier one. */
   settingOffset?: number
   budgetUsd: number
@@ -333,6 +345,8 @@ export async function rewriteGallery(opts: {
   usedNames?: string[]
   rewrite: (row: GalleryRow, category: string, brief: RewriteBrief) => Promise<RewriteAttempt>
   test: (prompt: PackTestPrompt, testCase: TestCaseInput, model: string) => Promise<CaseOutcome>
+  /** Asked before saving a row that has a `current` version. False leaves that version in place. */
+  keep?: (row: GalleryJob, best: BestResult) => boolean
   save: (row: GalleryRow, prompt: PackTestPrompt, best: BestResult) => Promise<void>
   onResult?: (result: GalleryResult, spentUsd: number) => void
 }): Promise<GallerySummary> {
@@ -344,15 +358,23 @@ export async function rewriteGallery(opts: {
   let saveError: unknown
   const running = new Set<Promise<void>>()
 
-  const doOne = async (row: GalleryRow & { category: string }, setting: string): Promise<GalleryResult> => {
-    const others = taken.get(row.category) ?? []
-    const attempt = await opts.rewrite(row, row.category, { taken: others, setting, usedNames: [...usedNames] })
-    const base = { row, rewrite: attempt.rewrite, outcomes: [], best: null, costUsd: attempt.costUsd }
-    if (!attempt.rewrite) return { ...base, status: "rewrite_failed", problems: [attempt.error ?? "no rewrite"] }
-
+  const doOne = async (row: GalleryJob, setting: string): Promise<GalleryResult> => {
+    // Everything else in the category. Its own earlier version isn't something to steer clear of.
+    const others = (taken.get(row.category) ?? []).filter((p) => p !== row.current)
+    let attempt = await opts.rewrite(row, row.category, { taken: others, setting, usedNames: [...usedNames] })
+    let rewriteCost = attempt.costUsd
     // Checked against the names as they are now: another category may have taken one meanwhile.
-    const problems = rewriteProblems(attempt.rewrite, { taken: others, usedNames })
+    let problems = attempt.rewrite ? rewriteProblems(attempt.rewrite, { taken: others, usedNames }) : []
+    for (let retry = 0; retry < REWRITE_RETRIES && attempt.rewrite && problems.length > 0; retry++) {
+      attempt = await opts.rewrite(row, row.category, { taken: others, setting, usedNames: [...usedNames] })
+      rewriteCost += attempt.costUsd
+      problems = attempt.rewrite ? rewriteProblems(attempt.rewrite, { taken: others, usedNames }) : []
+    }
+    attempt = { ...attempt, costUsd: rewriteCost }
+    const base = { row, setting, rewrite: attempt.rewrite, outcomes: [], best: null, costUsd: attempt.costUsd }
+    if (!attempt.rewrite) return { ...base, status: "rewrite_failed", problems: [attempt.error ?? "no rewrite"] }
     if (problems.length > 0) return { ...base, status: "invalid", problems }
+    // Taken straight away, before any waiting, so two categories can't pick the same name.
     usedNames.push(attempt.rewrite.exampleName.trim())
 
     const prompt = asTestPrompt(row.id, attempt.rewrite)
@@ -366,6 +388,9 @@ export async function rewriteGallery(opts: {
     if (!best) {
       return { ...tested, status: "unscored", problems: outcomes.map(({ model, outcome }) => `${model}: ${outcome.error ?? "no answer to score"}`) }
     }
+    if (row.current && opts.keep && !opts.keep(row, best)) {
+      return { ...tested, status: "not_better", problems: [`scored ${best.score}, no higher than the ${row.current.score} it has`] }
+    }
     try {
       await opts.save(row, prompt, best)
     } catch (err) {
@@ -378,9 +403,9 @@ export async function rewriteGallery(opts: {
     return { ...tested, status: "saved", problems: [] }
   }
 
-  const groups = new Map<string, { row: GalleryRow & { category: string }; setting: string }[]>()
+  const groups = new Map<string, { row: GalleryJob; setting: string }[]>()
   opts.rows.forEach((row, i) => {
-    const setting = EXAMPLE_SETTINGS[(i + (opts.settingOffset ?? 0)) % EXAMPLE_SETTINGS.length]
+    const setting = row.setting ?? EXAMPLE_SETTINGS[(i + (opts.settingOffset ?? 0)) % EXAMPLE_SETTINGS.length]
     groups.set(row.category, [...(groups.get(row.category) ?? []), { row, setting }])
   })
 

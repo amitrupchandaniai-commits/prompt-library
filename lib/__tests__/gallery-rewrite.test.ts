@@ -94,12 +94,13 @@ describe("rewriteProblems", () => {
     expect(rewriteProblems(swap("Short and plain.", "Short. Mark gaps as [ADD: price]."), none)).toEqual([])
   })
 
-  it("rejects a title another prompt in the category has, and an example name that starts like a used one", () => {
+  it("rejects a title another prompt in the category has, and an example name that's already used", () => {
     const taken = [{ title: "jar label from a Recipe", description: null }]
     expect(rewriteProblems(good(), { taken, usedNames: [] }).join()).toMatch(/has this title/)
-    expect(rewriteProblems(good(), { taken: [], usedNames: ["The Quince Tree"] }).join()).toMatch(/starts like one already used/)
-    expect(rewriteProblems(good(), { taken: [], usedNames: ["Kettle & Quince"] })).toEqual([])
-    expect(nameKey("The Harbor Loaf")).toBe("harbor")
+    expect(rewriteProblems(good(), { taken: [], usedNames: ["quince and kettle", "QUINCE & kettle"] }).join()).toMatch(/is already used/)
+    // Sharing a first word is fine.
+    expect(rewriteProblems(good(), { taken: [], usedNames: ["Quince Tree Bakery", "Kettle & Quince"] })).toEqual([])
+    expect(nameKey("  The Harbor-Loaf! ")).toBe("the harbor loaf")
   })
 })
 
@@ -212,12 +213,43 @@ describe("rewriteGallery", () => {
     expect(new Set(["1", "2", "3"].map((id) => briefFor(id).setting)).size).toBe(3)
   })
 
-  it("leaves a row alone when its title or example name repeats an earlier one", async () => {
-    const { save, done } = run({ rewrite: async () => ({ rewrite: good(), error: null, costUsd: 0.02 }) })
+  it("asks once more when a rewrite is refused, then leaves the row alone", async () => {
+    const same = vi.fn<Options["rewrite"]>(async () => ({ rewrite: good(), error: null, costUsd: 0.02 }))
+    const { save, done } = run({ rewrite: same })
     const summary = await done
     expect(summary.results.map((r) => r.status)).toEqual(["saved", "invalid"])
     expect(summary.results[1].problems.join()).toMatch(/has this title/)
+    expect(summary.results[1].costUsd).toBeCloseTo(0.04)
+    expect(same).toHaveBeenCalledTimes(3)
     expect(save).toHaveBeenCalledTimes(1)
+  })
+
+  it("saves the second try when it passes", async () => {
+    let n = 0
+    const { done } = run({
+      rows: [row("1")],
+      rewrite: async () => ({ rewrite: n++ === 0 ? good({ title: "Labels - Analyze #1" }) : good(), error: null, costUsd: 0.02 }),
+    })
+    expect((await done).results[0]).toMatchObject({ status: "saved", costUsd: 0.06 })
+  })
+
+  it("redoes a prompt without counting its own old version as taken, and keeps the old one unless told the new is better", async () => {
+    const current = { title: "Jar label from a recipe", description: null, score: 5 }
+    const other = { title: "Shelf tag", description: null }
+    const redo = (score: number) =>
+      run({
+        rows: [{ ...row("1"), current, setting: "a florist" }],
+        taken: new Map([["Made up", [current, other]]]),
+        rewrite: vi.fn<Options["rewrite"]>(async () => ({ rewrite: good(), error: null, costUsd: 0.02 })),
+        test: async () => outcome(score),
+        keep: (job, best) => best.score > (job.current?.score ?? -1),
+      })
+    const worse = redo(5)
+    expect((await worse.done).results[0]).toMatchObject({ status: "not_better", setting: "a florist" })
+    expect(worse.save).not.toHaveBeenCalled()
+    const better = redo(6)
+    expect((await better.done).results[0].status).toBe("saved")
+    expect(better.save).toHaveBeenCalledTimes(1)
   })
 
   it("leaves a row alone when the rewrite is the wrong shape, without paying to test it", async () => {
@@ -262,7 +294,7 @@ describe("rewriteGallery", () => {
     expect(rewrite.mock.calls.length).toBeLessThan(5)
   })
 
-  it("can't cost more than about 30 cents a prompt at the very worst", () => {
-    expect(maxGalleryPromptCostUsd(row("1"), "Made up")).toBeLessThan(0.35)
+  it("can't cost more than about 40 cents a prompt at the very worst", () => {
+    expect(maxGalleryPromptCostUsd(row("1"), "Made up")).toBeLessThan(0.45)
   })
 })
