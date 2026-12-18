@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
 import { createOAuthClient, GOOGLE_SCOPES } from "@/lib/google/oauth-client"
 import { encryptToken } from "@/lib/google/crypto"
 import { GOOGLE_OAUTH_STATE_COOKIE } from "../connect/route"
 
 export async function GET(request: Request) {
-  const user = await requireSession()
+  const user = await requireAdmin()
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get("code")
   const state = searchParams.get("state")

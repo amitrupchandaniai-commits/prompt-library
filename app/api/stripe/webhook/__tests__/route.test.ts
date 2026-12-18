@@ -62,7 +62,8 @@ import { POST } from "../route"
 
 let db: PGlite
 const stripe = new Stripe("sk_test_x")
-const retrieved = { session: {} as object, subscription: {} as object, dispute: {} as object }
+const retrieved = { session: {} as object, subscription: {} as object, dispute: {} as object, invoicePayments: [] as object[] }
+let cancelSubscription: { mock: { calls: unknown[][] } }
 let eventNumber = 0
 
 async function send(type: string, object: object, over: { livemode?: boolean; secret?: string; id?: string } = {}) {
@@ -106,6 +107,16 @@ beforeEach(async () => {
   vi.spyOn(proto(stripe.checkout.sessions), "retrieve").mockImplementation(async () => retrieved.session)
   vi.spyOn(proto(stripe.subscriptions), "retrieve").mockImplementation(async () => retrieved.subscription)
   vi.spyOn(proto(stripe.disputes), "retrieve").mockImplementation(async () => retrieved.dispute)
+  retrieved.invoicePayments = []
+  vi.spyOn(proto(stripe.invoicePayments), "list").mockImplementation(async () => ({ data: retrieved.invoicePayments }))
+  vi.spyOn(proto(stripe.invoices), "retrieve").mockImplementation(async () => ({
+    id: "in_1",
+    parent: { subscription_details: { subscription: "sub_1" } },
+  }))
+  cancelSubscription = vi.spyOn(proto(stripe.subscriptions), "cancel").mockImplementation(async () => {
+    retrieved.subscription = { ...retrieved.subscription, status: "canceled" }
+    return retrieved.subscription
+  })
   await db.exec("truncate entitlements, pack_purchases, subscriptions, stripe_events cascade")
 })
 
@@ -188,6 +199,34 @@ describe("Stripe webhook", () => {
     expect(await active()).toEqual(["purchase"])
     await send("charge.refunded", { id: "ch_1", refunded: true, payment_intent: "pi_1" })
     expect(await active()).toEqual([])
+  })
+
+  it("ends Pro at once when a Pro payment is refunded in full, and only then", async () => {
+    retrieved.subscription = subscription("active")
+    await send("customer.subscription.created", { id: "sub_1" })
+    retrieved.invoicePayments = [{ invoice: "in_1" }]
+
+    await send("charge.refunded", { id: "ch_2", refunded: false, payment_intent: "pi_2" })
+    expect(await active()).toEqual(["subscription"])
+    expect(cancelSubscription.mock.calls).toHaveLength(0)
+
+    await send("charge.refunded", { id: "ch_2", refunded: true, payment_intent: "pi_2" })
+    expect(cancelSubscription.mock.calls).toEqual([["sub_1"]])
+    expect(await active()).toEqual([])
+
+    // A second refund event for a subscription that's already over doesn't cancel again.
+    await send("charge.refunded", { id: "ch_2", refunded: true, payment_intent: "pi_2" })
+    expect(cancelSubscription.mock.calls).toHaveLength(1)
+  })
+
+  it("leaves Pro alone when a pack is refunded", async () => {
+    retrieved.subscription = subscription("active")
+    await send("customer.subscription.created", { id: "sub_1" })
+    retrieved.session = packSession()
+    await send("checkout.session.completed", { id: "cs_1" })
+    await send("charge.refunded", { id: "ch_1", refunded: true, payment_intent: "pi_1" })
+    expect(await active()).toEqual(["subscription"])
+    expect(cancelSubscription.mock.calls).toHaveLength(0)
   })
 
   it("handles a refund that arrives before the purchase", async () => {

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { requireSession } from "@/lib/dal"
+import { isAdmin, requireSession } from "@/lib/dal"
 import { listPrompts, listCategories, searchPromptsSemantic } from "@/lib/queries/prompts"
 import { FRAMEWORK_LIST, isFrameworkId } from "@/lib/frameworks"
 import { needsImproving } from "@/lib/feedback"
@@ -64,7 +64,7 @@ export default async function PromptsPage({
           <Link href="/prompts/import" className={buttonVariants({ variant: "outline" })}>
             Import
           </Link>
-          <ExportMenu scope="library" />
+          <ExportMenu scope="library" canSaveToDrive={await isAdmin()} />
           <Link href="/prompts/new" className={buttonVariants()}>
             New prompt
           </Link>

@@ -72,6 +72,11 @@ async function createCheckout(
     ...params,
     customer,
     client_reference_id: user.id,
+    custom_text: {
+      submit: {
+        message: `By paying you agree to the [Terms of sale](${siteUrl("/terms")}). See the [Refund policy](${siteUrl("/refunds")}).`,
+      },
+    },
     metadata: { ...(params.metadata as Record<string, string>), user_id: user.id, item },
     expires_at: Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60,
   })

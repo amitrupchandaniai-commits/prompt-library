@@ -76,6 +76,8 @@ describe("buyPack", () => {
       success_url: "https://example.com/packs/one?checkout=success",
     })
     expect(params.line_items[0].price_data.unit_amount).toBe(4900)
+    expect(params.custom_text.submit.message).toContain("(https://example.com/terms)")
+    expect(params.custom_text.submit.message).toContain("(https://example.com/refunds)")
   })
 
   it("refuses anyone who isn't allowed to pay, the demo account, and owners", async () => {

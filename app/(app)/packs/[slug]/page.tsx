@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { buyPack } from "@/app/(app)/billing-actions"
 import { BillingForm } from "@/components/billing/BillingForm"
 import { Notice } from "@/components/billing/Notice"
+import { LegalNote } from "@/components/legal/LegalLinks"
 import { PackPromptCard } from "@/components/packs/PackPromptCard"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -103,6 +104,7 @@ export default async function PackPage({
               </Link>
               . Start Pro within 30 days of buying a pack here and its price comes off.
             </p>
+            <LegalNote />
             {billing.isTestMode && billing.canBuy && (
               <p className="text-muted-foreground">
                 Stripe test mode: no real money is taken, and only the admin can buy.

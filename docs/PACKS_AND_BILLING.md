@@ -100,7 +100,8 @@ Switching to an `sk_live_` key is what opens checkout to everyone. Test and live
 - **Renewals:** Pro has 3 spare days at the end of each period, in case Stripe's message is late. After a failed renewal it lasts 7 days while Stripe retries.
 - **Pack refunds:** a full refund ends access, a partial one doesn't. If the credit was already used, cancel or adjust the subscription in Stripe yourself.
 - **Pack disputes:** access stops while a dispute is open and returns if you win.
-- **Pro refunds and disputes:** these don't end Pro. Cancel the subscription in Stripe.
+- **Pro refunds:** refunding a Pro payment in full cancels the subscription in Stripe and ends Pro at once. A partial refund changes nothing.
+- **Pro disputes:** these don't end Pro. Cancel the subscription in Stripe.
 - **Codes:** only a hash is stored, so a batch can be downloaded only once, when it's created.
 
 ## If something looks wrong
