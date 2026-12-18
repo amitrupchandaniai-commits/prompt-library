@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { LegalLinks } from "@/components/legal/LegalLinks"
 import {
   LayoutDashboard,
   Library,
@@ -17,8 +18,6 @@ import {
   FlaskConical,
   Link2,
   Radar,
-  Sheet,
-  HardDrive,
   BarChart3,
   Settings,
   Sparkle,
@@ -34,7 +33,6 @@ type NavItem = {
   label: string
   href: string
   icon: React.ComponentType<{ className?: string }>
-  comingSoon?: boolean
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -64,11 +62,6 @@ const NAV_ITEMS: NavItem[] = [
 // admin-managed data — the pages enforce this with requireAdmin() and RLS;
 // hiding the links just avoids showing non-admins a dead end.
 const ADMIN_ONLY_HREFS = new Set(["/prompt-scout", "/sources"])
-
-const COMING_SOON_ITEMS: NavItem[] = [
-  { label: "Google Sheets", href: "/integrations/sheets", icon: Sheet, comingSoon: true },
-  { label: "Google Drive", href: "/integrations/drive", icon: HardDrive, comingSoon: true },
-]
 
 function NavLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
   const Icon = item.icon
@@ -115,24 +108,7 @@ export function Sidebar({ isAdmin }: { isAdmin: boolean }) {
         />
       ))}
 
-      <div className="mt-5 mb-1.5 px-3.5 text-[11px] font-medium tracking-wide text-sidebar-foreground/40 uppercase">
-        Coming soon
-      </div>
-
-      {COMING_SOON_ITEMS.map((item) => {
-        const Icon = item.icon
-        return (
-          <div
-            key={item.label}
-            aria-disabled="true"
-            title="Coming soon"
-            className="flex items-center gap-2.5 rounded-md py-1.5 pr-3 pl-3.5 text-sm text-sidebar-foreground/35"
-          >
-            <Icon className="size-4 shrink-0" />
-            {item.label}
-          </div>
-        )
-      })}
+      <LegalLinks className="mt-auto px-3.5 pt-5 pb-1" />
     </nav>
   )
 }

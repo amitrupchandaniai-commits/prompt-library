@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { requireSession } from "@/lib/dal"
+import { isAdmin, requireSession } from "@/lib/dal"
 import { getPromptById, listPromptVersions } from "@/lib/queries/prompts"
 import { listCollections } from "@/lib/queries/collections"
 import { detectVariables } from "@/lib/variables"
@@ -131,7 +131,7 @@ export default async function PromptDetailPage({
         >
           Test prompt
         </Link>
-        <ExportMenu scope="prompt" id={prompt.id} />
+        <ExportMenu scope="prompt" id={prompt.id} canSaveToDrive={await isAdmin()} />
         <ArchiveDeleteMenu promptId={prompt.id} isArchived={prompt.is_archived} />
       </div>
 

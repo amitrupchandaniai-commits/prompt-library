@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { requireSession } from "@/lib/dal"
+import { requireAdmin } from "@/lib/dal"
 import { buildAuthUrl } from "@/lib/google/oauth-client"
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "google_oauth_state"
 
 export async function GET(request: Request) {
-  // See app/api/export/route.ts for why requireSession() stays outside try/catch.
-  await requireSession()
+  // Admin only: the Google app behind Sheets and Drive sync isn't open to the
+  // public, so anyone else would hit Google's test-users wall.
+  // See app/api/export/route.ts for why this stays outside try/catch.
+  await requireAdmin()
 
   try {
     const state = crypto.randomUUID()

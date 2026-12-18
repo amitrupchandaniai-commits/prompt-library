@@ -20,7 +20,7 @@ A personal "second brain" for AI prompts — save, organize, search, build, and 
 - **Prompt Scout** — autonomous research agent: discover→fetch→dedupe→security-filter→analyze→score→queue pipeline over a curated `sources` registry, runnable manually (`/prompt-scout`) or on a Trigger.dev weekly schedule (`trigger/prompt-scout.ts`, Sunday 02:00 UTC by default), with an in-app review queue (`/prompt-scout/queue`) — manual approve/reject only, nothing auto-publishes
 - **Dashboard** with real KPIs
 
-Not yet built: Google Sheets/Drive integration (Phase 5), Prompt Tester/analytics/import-export (Phase 6), production hardening pass (Phase 7). The sidebar shows these as disabled "Coming soon" entries rather than non-functional buttons.
+Google Sheets and Drive sync is built but shown only to the admin, because its Google Cloud app isn't open to the public yet. Terms of sale (`/terms`) and the refund policy (`/refunds`) are public pages.
 
 ## Architecture
 

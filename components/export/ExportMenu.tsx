@@ -16,7 +16,16 @@ import {
 import { EXPORT_FORMATS, type ExportFormat, type ExportScope } from "@/lib/export/types"
 import { exportToDriveAction } from "@/app/(app)/prompts/actions"
 
-export function ExportMenu({ scope, id }: { scope: ExportScope; id?: string }) {
+export function ExportMenu({
+  scope,
+  id,
+  canSaveToDrive,
+}: {
+  scope: ExportScope
+  id?: string
+  /** Google Drive is admin-only until the Google app is open to the public. */
+  canSaveToDrive: boolean
+}) {
   const [isPending, startTransition] = useTransition()
 
   function downloadUrl(format: ExportFormat): string {
@@ -66,16 +75,18 @@ export function ExportMenu({ scope, id }: { scope: ExportScope; id?: string }) {
             ))}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Save to Google Drive</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            {EXPORT_FORMATS.map((f) => (
-              <DropdownMenuItem key={f.value} onClick={() => saveToDrive(f.value)}>
-                {f.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        {canSaveToDrive && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>Save to Google Drive</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {EXPORT_FORMATS.map((f) => (
+                <DropdownMenuItem key={f.value} onClick={() => saveToDrive(f.value)}>
+                  {f.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
