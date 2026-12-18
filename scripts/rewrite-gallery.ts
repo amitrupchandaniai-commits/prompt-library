@@ -18,10 +18,16 @@
 //   npm run rewrite-gallery -- --limit 5 --one-per-category
 //   npm run rewrite-gallery -- --limit 5 --one-per-category --run
 //
+// A rewrite the checks refuse is asked for once more before the row is left.
+//
 // Options: --limit 5            only this many prompts
 //          --one-per-category   at most one prompt from each category
 //          --budget 20          a lower total for the whole job, in US dollars
 //          --only "Debugging"   only prompts whose old title contains this
+//          --max-score 5        with --redo: only prompts scored this or lower,
+//                               and the new version is kept only if it
+//                               scores higher
+//          --setting "a florist"   set every example in this kind of business
 //          --redo               instead of the weak prompts, rewrite again the
 //                               ones already rewritten, from their backed-up
 //                               originals
@@ -32,6 +38,7 @@ import { logAiUsage } from "@/lib/ai/usage"
 import {
   ANSWER_MAX_TOKENS,
   ANSWER_MODELS,
+  EXAMPLE_SETTINGS,
   GALLERY_BUDGET_USD,
   GALLERY_FEATURES,
   maxGalleryPromptCostUsd,
@@ -91,12 +98,16 @@ async function main() {
       budget: { type: "string" },
       limit: { type: "string" },
       only: { type: "string" },
+      "max-score": { type: "string" },
+      setting: { type: "string" },
     },
   })
   const budgetUsd = opts.budget === undefined ? GALLERY_BUDGET_USD : Number(opts.budget)
   if (!(budgetUsd > 0 && budgetUsd <= GALLERY_BUDGET_USD)) fail(`--budget must be above 0 and at most ${GALLERY_BUDGET_USD}.`)
   const limit = opts.limit === undefined ? Infinity : Number(opts.limit)
   if (!(limit >= 1)) fail("--limit must be 1 or more.")
+  const maxScore = opts["max-score"] === undefined ? null : Number(opts["max-score"])
+  if (maxScore !== null && !(opts.redo && maxScore >= 0 && maxScore <= 10)) fail("--max-score needs --redo and a number from 0 to 10.")
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.ANTHROPIC_API_KEY) {
     fail("Missing NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or ANTHROPIC_API_KEY in .env.local")
   }
@@ -118,14 +129,17 @@ async function main() {
   const current = new Map(gallery.data.map((row) => [row.id, row]))
   const weak = gallery.data.filter((row) => row.example_output === null)
   // A redo starts again from the prompt as it was before the first rewrite.
+  const rewritten = (id: string) => {
+    const now = current.get(id)
+    return !!now && now.example_output !== null && (maxScore === null || (now.test_score ?? 0) <= maxScore)
+  }
   const source = opts.redo
-    ? backups.data.filter((b) => current.has(b.gallery_prompt_id)).map((b) => b.original as unknown as Row)
+    ? backups.data.filter((b) => rewritten(b.gallery_prompt_id)).map((b) => b.original as unknown as Row)
     : weak
   const seen = new Set<string>()
-  const sorted = source
+  const chosen = source
     .map((row) => ({ ...row, category: categoryName.get(row.category_id) ?? "General" }))
     .sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title))
-  const chosen = sorted
     .filter((row) => !opts.only || row.title.toLowerCase().includes(opts.only.toLowerCase()))
     .filter((row) => !opts["one-per-category"] || (!seen.has(row.category) && seen.add(row.category)))
     .slice(0, limit)
@@ -133,21 +147,40 @@ async function main() {
 
   // What each category already offers: every prompt with an example, except the ones being redone.
   const taken = new Map<string, TakenPrompt[]>()
+  const currentVersion = new Map<string, TakenPrompt & { score: number | null }>()
   for (const row of gallery.data) {
-    if (row.example_output === null || chosenIds.has(row.id)) continue
+    if (row.example_output === null) continue
     const category = categoryName.get(row.category_id) ?? "General"
-    taken.set(category, [...(taken.get(category) ?? []), { title: row.title, description: row.description }])
+    const entry = { title: row.title, description: row.description, score: row.test_score }
+    currentVersion.set(row.id, entry)
+    taken.set(category, [...(taken.get(category) ?? []), entry])
   }
+  // Each prompt's example setting comes from its place among all the prompts that were ever weak, so
+  // it's the same on every run and prompts next to each other in a category get different ones.
+  const everWeak = new Map<string, { id: string; title: string; category: string }>()
+  for (const row of [...backups.data.map((b) => b.original as unknown as Row), ...weak]) {
+    everWeak.set(row.id, { id: row.id, title: row.title, category: categoryName.get(row.category_id) ?? "General" })
+  }
+  const place = new Map(
+    [...everWeak.values()]
+      .sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title))
+      .map((row, i) => [row.id, i])
+  )
+  const jobs = chosen.map((row) => ({
+    ...row,
+    current: currentVersion.get(row.id),
+    setting: opts.setting ?? EXAMPLE_SETTINGS[place.get(row.id)! % EXAMPLE_SETTINGS.length],
+  }))
 
   const most = chosen.reduce((sum, row) => sum + maxGalleryPromptCostUsd(row, row.category), 0)
   console.log(`Database: ${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host}`)
-  console.log(`Weak gallery prompts (no example output): ${weak.length}. Already rewritten: ${backups.data.length}`)
+  console.log(`Weak gallery prompts (no example output): ${weak.length}. Already rewritten: ${backups.data.filter((b) => current.get(b.gallery_prompt_id)?.example_output != null).length}`)
   console.log(`Chosen for this run${opts.redo ? " (rewriting again from the originals)" : ""}: ${chosen.length}`)
   console.log(`Rewritten by ${REWRITE_MODEL}, answered by ${ANSWER_MODELS.join(" and ")}, graded by ${GRADER_MODEL}`)
   console.log(
     `Spent on this job so far: $${alreadySpentUsd.toFixed(2)}. It stops before $${budgetUsd.toFixed(2)}. Most this run could add: $${most.toFixed(2)}`
   )
-  for (const row of chosen) console.log(`  ${row.category}: ${row.title}`)
+  for (const row of jobs) console.log(`  ${row.category}: ${row.title} [${row.setting}]`)
   if (!opts.run) {
     console.log("\nNothing was run or changed. Add --run to start.")
     return
@@ -179,13 +212,12 @@ async function main() {
   const rewriter = getAIProvider("anthropic", REWRITE_MODEL)
   const grader = getAIProvider("anthropic", GRADER_MODEL)
   const summary = await rewriteGallery({
-    rows: chosen,
-    // Carries on from the prompts already done, so examples don't go back to the first setting.
-    settingOffset: opts.redo ? sorted.findIndex((row) => row.id === chosen[0].id) : backups.data.length,
+    rows: jobs,
     budgetUsd,
     alreadySpentUsd,
     taken,
     usedNames: earlierNames(chosenIds),
+    keep: maxScore === null ? undefined : (row, best) => best.score > (row.current?.score ?? -1),
     rewrite: (row, category, brief) => rewriteOne({ row, category, brief, provider: rewriter, log: logAiUsage }),
     test: (prompt, testCase, model) =>
       runTestCase({
@@ -228,6 +260,7 @@ async function main() {
           costUsd: result.costUsd,
           before: { title: row.title, prompt_text: row.prompt_text },
           after: rewrite,
+          setting: result.setting,
           bestModel: best?.model ?? null,
           score: best?.score ?? null,
           answers: outcomes.map(({ model, outcome }) => ({ model, ...outcome })),
