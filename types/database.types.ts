@@ -375,6 +375,7 @@ export type Database = {
           notes: string | null
           prompt_text: string
           tags: string[]
+          test_score: number | null
           title: string
           use_case: string | null
         }
@@ -390,6 +391,7 @@ export type Database = {
           notes?: string | null
           prompt_text: string
           tags?: string[]
+          test_score?: number | null
           title: string
           use_case?: string | null
         }
@@ -405,6 +407,7 @@ export type Database = {
           notes?: string | null
           prompt_text?: string
           tags?: string[]
+          test_score?: number | null
           title?: string
           use_case?: string | null
         }
@@ -417,6 +420,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      gallery_prompts_backup: {
+        Row: {
+          backed_up_at: string
+          gallery_prompt_id: string
+          original: Json
+        }
+        Insert: {
+          backed_up_at?: string
+          gallery_prompt_id: string
+          original: Json
+        }
+        Update: {
+          backed_up_at?: string
+          gallery_prompt_id?: string
+          original?: Json
+        }
+        Relationships: []
       }
       google_integrations: {
         Row: {
