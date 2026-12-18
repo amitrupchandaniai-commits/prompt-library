@@ -136,6 +136,7 @@ Rules:
 - No 30/60/90-day roadmaps, KPI lists or frameworks unless the result is truly that document.
 - A different job from every prompt already in the category. Not the same task for another audience, under another name or in another format: someone reading the titles side by side must see at once why they'd pick each one. If the weak prompt's angle would overlap, choose another concrete job within its topic.
 - Sizes in Response are generous ranges that are easy to stay inside, such as "about 100 to 180 words" or "4 to 7 bullet points". Never an exact count of sentences or words, never a limit per bullet, and no more than three size rules in all.
+- The title and the prompt must work for any kind of business or person. Never name the example's kind of business, or anything particular to it, in the title or in the six parts: that belongs only in the example values, which fill the variables.
 - The title is plain words for what you get, such as "Reply to a customer review". Not "Topic - Type", no numbers, no colon.
 
 The example values:
@@ -389,7 +390,7 @@ export async function rewriteGallery(opts: {
       return { ...tested, status: "unscored", problems: outcomes.map(({ model, outcome }) => `${model}: ${outcome.error ?? "no answer to score"}`) }
     }
     if (row.current && opts.keep && !opts.keep(row, best)) {
-      return { ...tested, status: "not_better", problems: [`scored ${best.score}, no higher than the ${row.current.score} it has`] }
+      return { ...tested, status: "not_better", problems: [`scored ${best.score}; the version it has scored ${row.current.score}`] }
     }
     try {
       await opts.save(row, prompt, best)

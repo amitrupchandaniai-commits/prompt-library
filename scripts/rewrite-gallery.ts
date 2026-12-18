@@ -27,6 +27,9 @@
 //          --max-score 5        with --redo: only prompts scored this or lower,
 //                               and the new version is kept only if it
 //                               scores higher
+//          --titles "A|B"       with --redo: only prompts whose title now is one of these
+//          --same-or-higher     with --redo: keep the new version only if it
+//                               scores at least as high as the one it replaces
 //          --setting "a florist"   set every example in this kind of business
 //          --redo               instead of the weak prompts, rewrite again the
 //                               ones already rewritten, from their backed-up
@@ -100,6 +103,8 @@ async function main() {
       only: { type: "string" },
       "max-score": { type: "string" },
       setting: { type: "string" },
+      titles: { type: "string" },
+      "same-or-higher": { type: "boolean" },
     },
   })
   const budgetUsd = opts.budget === undefined ? GALLERY_BUDGET_USD : Number(opts.budget)
@@ -129,10 +134,16 @@ async function main() {
   const current = new Map(gallery.data.map((row) => [row.id, row]))
   const weak = gallery.data.filter((row) => row.example_output === null)
   // A redo starts again from the prompt as it was before the first rewrite.
+  const titles = opts.titles?.split("|").map((t) => t.trim().toLowerCase()).filter(Boolean)
+  if (titles && !opts.redo) fail("--titles needs --redo.")
   const rewritten = (id: string) => {
     const now = current.get(id)
-    return !!now && now.example_output !== null && (maxScore === null || (now.test_score ?? 0) <= maxScore)
+    if (!now || now.example_output === null) return false
+    if (titles && !titles.includes(now.title.trim().toLowerCase())) return false
+    return maxScore === null || (now.test_score ?? 0) <= maxScore
   }
+  const notFound = titles?.filter((t) => !gallery.data.some((row) => row.title.trim().toLowerCase() === t)) ?? []
+  if (notFound.length > 0) fail(`No gallery prompt has this title: ${notFound.join(" | ")}`)
   const source = opts.redo
     ? backups.data.filter((b) => rewritten(b.gallery_prompt_id)).map((b) => b.original as unknown as Row)
     : weak
@@ -217,7 +228,11 @@ async function main() {
     alreadySpentUsd,
     taken,
     usedNames: earlierNames(chosenIds),
-    keep: maxScore === null ? undefined : (row, best) => best.score > (row.current?.score ?? -1),
+    keep: opts["same-or-higher"]
+      ? (row, best) => best.score >= (row.current?.score ?? -1)
+      : maxScore === null
+        ? undefined
+        : (row, best) => best.score > (row.current?.score ?? -1),
     rewrite: (row, category, brief) => rewriteOne({ row, category, brief, provider: rewriter, log: logAiUsage }),
     test: (prompt, testCase, model) =>
       runTestCase({
