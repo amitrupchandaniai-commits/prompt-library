@@ -10,6 +10,8 @@ import { slugify } from "@/lib/slugify"
 import { detectVariables } from "@/lib/variables"
 import { FRAMEWORKS, FrameworkSelectionSchema, readFrameworkForm, type FrameworkSelection } from "@/lib/frameworks"
 import { embedPrompt, embeddableContent } from "@/lib/ai/embed-prompt"
+import { styleProfileFor } from "@/lib/queries/writing-style"
+import { builderStyleInstruction } from "@/lib/writing-style"
 import {
   PromptBuilderInputSchema,
   PromptBuilderOutputSchema,
@@ -100,18 +102,21 @@ export async function buildPrompt(
   const request = readBuilderForm(formData)
   if (!("system" in request)) return request
 
+  const profile = await styleProfileFor(user.id, formData)
+  const system = profile ? request.system + builderStyleInstruction(profile) : request.system
+
   const provider = getAIProvider("anthropic")
   const run = await startAiRun(
     user,
     "prompt_builder",
-    estimateMaxCostUsd(provider.model, request.system + request.prompt, MAX_TOKENS)
+    estimateMaxCostUsd(provider.model, system + request.prompt, MAX_TOKENS)
   )
   if (run.error !== undefined) return { error: run.error }
 
   let gaveResult = false
   try {
     const result = await provider.generateStructured({
-      system: request.system,
+      system,
       prompt: request.prompt,
       schema: PromptBuilderOutputSchema,
       schemaName: "prompt_builder_output",

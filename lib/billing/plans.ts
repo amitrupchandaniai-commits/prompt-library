@@ -5,6 +5,14 @@ export const PRO_PRICES = {
 } as const
 
 export type BillingInterval = keyof typeof PRO_PRICES
+
+/** What the yearly plan works out to per month, and how much less that is than paying monthly. */
+export function yearlyDeal(prices: { month: { cents: number }; year: { cents: number } } = PRO_PRICES) {
+  return {
+    perMonthCents: Math.round(prices.year.cents / 12),
+    savingPercent: Math.round((1 - prices.year.cents / (prices.month.cents * 12)) * 100),
+  }
+}
 export type Edition = "core" | "kit"
 
 export const EDITION_LABELS: Record<Edition, string> = { core: "Core pack", kit: "With workflow kits" }

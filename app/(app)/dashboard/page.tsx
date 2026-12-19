@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { cookies } from "next/headers"
 import { FileText, CalendarPlus, Star, FolderHeart, Bot, Plus } from "lucide-react"
 import { requireSession } from "@/lib/dal"
 import { createClient } from "@/lib/supabase/server"
@@ -8,6 +9,8 @@ import {
   listTopRatedPrompts,
 } from "@/lib/queries/prompts"
 import { KpiCard } from "@/components/dashboard/KpiCard"
+import { WelcomeCard } from "@/components/dashboard/WelcomeCard"
+import { showWelcome, WELCOME_COOKIE, welcomeVideo } from "@/lib/welcome"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 
@@ -29,6 +32,8 @@ export default async function DashboardPage() {
   ])
   // Prompt Scout is admin-only (requireAdmin + RLS), so only admins see its card.
   const isAdmin = profile?.is_admin ?? false
+  // A new user gets the welcome card in place of an empty dashboard.
+  const welcome = showWelcome(stats.totalPrompts, (await cookies()).get(WELCOME_COOKIE)?.value, user.id)
 
   return (
     <div className="space-y-6">
@@ -45,6 +50,10 @@ export default async function DashboardPage() {
         </Link>
       </div>
 
+      {welcome ? (
+        <WelcomeCard video={welcomeVideo(process.env.WELCOME_VIDEO_URL)} />
+      ) : (
+      <>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard label="Total Prompts" value={stats.totalPrompts} icon={FileText} />
         <KpiCard label="Added This Week" value={stats.addedThisWeek} icon={CalendarPlus} />
@@ -107,6 +116,8 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+      </>
+      )}
 
       {isAdmin && (
       <Card>
