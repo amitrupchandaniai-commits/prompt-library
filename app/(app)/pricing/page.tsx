@@ -2,11 +2,12 @@ import Link from "next/link"
 import { startPro } from "@/app/(app)/billing-actions"
 import { BillingForm } from "@/components/billing/BillingForm"
 import { Notice } from "@/components/billing/Notice"
+import { Badge } from "@/components/ui/badge"
 import { LegalNote } from "@/components/legal/LegalLinks"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FREE_MONTHLY_RUNS, PRO_MONTHLY_CAP_USD } from "@/lib/ai/limits"
 import { couponTerms } from "@/lib/billing/credit"
-import { formatUsd, PRO_PRICES, type BillingInterval } from "@/lib/billing/plans"
+import { formatUsd, PRO_PRICES, yearlyDeal, type BillingInterval } from "@/lib/billing/plans"
 import { requireSession } from "@/lib/dal"
 import { getBilling } from "@/lib/queries/billing"
 
@@ -20,6 +21,7 @@ function creditNote(cents: number, interval: BillingInterval): string {
 export default async function PricingPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
   const [user, { checkout }] = await Promise.all([requireSession(), searchParams])
   const billing = await getBilling(user)
+  const yearly = yearlyDeal()
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -62,12 +64,28 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <CardTitle className="text-base">Pro</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-xl font-semibold">
-              {PRO_PRICES.month.label}, or {PRO_PRICES.year.label}
-            </p>
+            <div className="space-y-2">
+              <div>
+                <p className="text-sm text-muted-foreground">Pro monthly</p>
+                <p className="text-xl font-semibold">{PRO_PRICES.month.label}</p>
+              </div>
+              <div>
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  Pro yearly
+                  <Badge>Save {yearly.savingPercent}%</Badge>
+                </p>
+                <p className="text-xl font-semibold">
+                  {formatUsd(yearly.perMonthCents)} a month, billed yearly ({formatUsd(PRO_PRICES.year.cents)})
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Compared with paying {formatUsd(PRO_PRICES.month.cents)} every month for a year.
+                </p>
+              </div>
+            </div>
             <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
               <li>Every pack with its workflow kits, including new ones</li>
               <li>${PRO_MONTHLY_CAP_USD} of AI use a month, with no limit on runs</li>
+              <li>Write in my style: prompts that make AI sound like you</li>
               <li>Cancel any time</li>
             </ul>
             {billing.subscription || billing.isPro ? (

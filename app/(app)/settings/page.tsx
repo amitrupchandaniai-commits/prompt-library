@@ -8,6 +8,8 @@ import { AccessTokens } from "@/components/settings/AccessTokens"
 import { isDemoUser } from "@/lib/demo"
 import { BillingCard } from "@/components/billing/BillingCard"
 import { GoogleReviewSyncToggle } from "@/components/settings/GoogleReviewSyncToggle"
+import { WritingStyleCard } from "@/components/settings/WritingStyleCard"
+import { getWritingStyle, hasPro } from "@/lib/queries/writing-style"
 
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   invalid_state: "The connection request expired or was tampered with. Please try again.",
@@ -28,7 +30,7 @@ export default async function SettingsPage({
   const params = await searchParams
   const admin = await isAdmin()
 
-  const [{ data: profile }, { data: googleIntegration }, { data: tokens }] = await Promise.all([
+  const [{ data: profile }, { data: googleIntegration }, { data: tokens }, isPro, style] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
     supabase
       .from("google_integrations")
@@ -36,6 +38,8 @@ export default async function SettingsPage({
       .eq("user_id", user.id)
       .maybeSingle(),
     supabase.from("api_tokens").select("id, name, hint, created_at, last_used_at").order("created_at"),
+    hasPro(user.id),
+    getWritingStyle(user.id),
   ])
 
   const googleError = params.google_error ? GOOGLE_ERROR_MESSAGES[params.google_error] : null
@@ -60,6 +64,12 @@ export default async function SettingsPage({
       </Card>
 
       <BillingCard user={user} />
+
+      <WritingStyleCard
+        isPro={isPro}
+        isDemo={isDemoUser(user)}
+        style={style && { samples: style.samples, profile: style.profile }}
+      />
 
       <AccessTokens
         tokens={tokens ?? []}

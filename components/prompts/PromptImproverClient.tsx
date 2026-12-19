@@ -13,6 +13,7 @@ import {
 import { SCORE_LABELS, overallScore } from "@/lib/validations/prompt-improver"
 import { applySuggestions } from "@/lib/framework-analysis"
 import { FRAMEWORKS } from "@/lib/frameworks"
+import { StyleSwitch, type StyleSwitchProps } from "@/components/prompts/StyleSwitch"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
@@ -30,9 +31,11 @@ function scoreColor(score: number) {
 export function PromptImproverClient({
   promptId,
   initialPromptText,
+  style,
 }: {
   promptId?: string
   initialPromptText?: string
+  style: StyleSwitchProps
 }) {
   const [state, formAction, pending] = useActionState(improvePrompt, initialState)
   const [isSaving, startSaveTransition] = useTransition()
@@ -87,6 +90,8 @@ export function PromptImproverClient({
               <p className="text-sm text-destructive">{state.fieldErrors.promptText[0]}</p>
             )}
           </div>
+
+          <StyleSwitch {...style} />
 
           {state?.error && <p className="text-sm text-destructive">{state.error}</p>}
 

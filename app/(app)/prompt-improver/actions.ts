@@ -12,6 +12,8 @@ import { detectVariables } from "@/lib/variables"
 import { FRAMEWORK_LIST, FrameworkSelectionSchema, type FrameworkSelection } from "@/lib/frameworks"
 import { normalizeAnalysis, type FrameworkAnalysis } from "@/lib/framework-analysis"
 import { embedPrompt, embeddableContent } from "@/lib/ai/embed-prompt"
+import { styleProfileFor } from "@/lib/queries/writing-style"
+import { improverStyleInstruction } from "@/lib/writing-style"
 import {
   ImproverInputSchema,
   ImproverOutputSchema,
@@ -70,18 +72,21 @@ export async function improvePrompt(
     return { fieldErrors: parsed.error.flatten().fieldErrors }
   }
 
+  const profile = await styleProfileFor(user.id, formData)
+  const system = profile ? SYSTEM_PROMPT + improverStyleInstruction(profile) : SYSTEM_PROMPT
+
   const provider = getAIProvider("anthropic")
   const run = await startAiRun(
     user,
     "prompt_improver",
-    estimateMaxCostUsd(provider.model, SYSTEM_PROMPT + parsed.data.promptText, MAX_TOKENS)
+    estimateMaxCostUsd(provider.model, system + parsed.data.promptText, MAX_TOKENS)
   )
   if (run.error !== undefined) return { error: run.error }
 
   let gaveResult = false
   try {
     const result = await provider.generateStructured({
-      system: SYSTEM_PROMPT,
+      system,
       prompt: parsed.data.promptText,
       schema: ImproverOutputSchema,
       schemaName: "prompt_improver_output",
