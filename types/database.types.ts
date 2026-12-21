@@ -491,6 +491,7 @@ export type Database = {
           example_input: string | null
           example_output: string | null
           framework: string | null
+          haiku_score: number | null
           id: string
           is_free_sample: boolean
           pack_id: string
@@ -498,6 +499,8 @@ export type Database = {
           prompt_text: string
           purpose: string | null
           section: string
+          sonnet_score: number | null
+          test_runs: number | null
           test_score: number | null
           tip: string | null
           title: string
@@ -509,6 +512,7 @@ export type Database = {
           example_input?: string | null
           example_output?: string | null
           framework?: string | null
+          haiku_score?: number | null
           id?: string
           is_free_sample?: boolean
           pack_id: string
@@ -516,6 +520,8 @@ export type Database = {
           prompt_text: string
           purpose?: string | null
           section?: string
+          sonnet_score?: number | null
+          test_runs?: number | null
           test_score?: number | null
           tip?: string | null
           title: string
@@ -527,6 +533,7 @@ export type Database = {
           example_input?: string | null
           example_output?: string | null
           framework?: string | null
+          haiku_score?: number | null
           id?: string
           is_free_sample?: boolean
           pack_id?: string
@@ -534,6 +541,8 @@ export type Database = {
           prompt_text?: string
           purpose?: string | null
           section?: string
+          sonnet_score?: number | null
+          test_runs?: number | null
           test_score?: number | null
           tip?: string | null
           title?: string

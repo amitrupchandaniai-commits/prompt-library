@@ -134,7 +134,7 @@ RLS: users see and write only their own rows. The demo account can read but not 
 ## Packs, Pro and AI Runs (migration 0022)
 
 - **`packs`**: slug, name, description, core and kit prices in US cents (no kit price means no workflow-kit edition), is_published, sort_order.
-- **`pack_prompts`**: pack_id, section (`core|kit`), position, title, purpose, prompt_text, example_input, tip, framework, is_free_sample, and the test result: example_output, test_score (0–10), best_model (migration 0023; cleared when the prompt or its example input changes). Titles are unique within a pack.
+- **`pack_prompts`**: pack_id, section (`core|kit`), position, title, purpose, prompt_text, example_input, tip, framework, is_free_sample, and the test result: example_output, test_score (0–10), best_model (migration 0023), and haiku_score, sonnet_score (each model's lowest score across its runs) and test_runs (migration 0032). test_score is the higher of the two model scores. All are cleared when the prompt or its example input changes. Titles are unique within a pack.
 - **`entitlements`**: who can open what. user_id, pack_id (null = every published pack, for Pro), edition (`core|kit`), source (`purchase|subscription|code`), expires_at (null = never).
 - **`pack_purchases`**, **`subscriptions`**, **`stripe_customers`**, **`stripe_events`**: what Stripe has told the app. `livemode` keeps test and live records apart.
 - **`unlock_code_batches`**, **`unlock_codes`**: single-use codes. Only a SHA-256 hash of each code is stored.
@@ -205,3 +205,4 @@ id, user_id (nullable — system/agent calls), feature (`prompt_builder|prompt_i
 | `0027_scout_techniques.sql` | `scout_techniques`, `sources.last_error` |
 | `0028_prompt_chains.sql` | `prompt_chains`, `prompt_chain_steps`, `prompt_chain_test_cases`, `prompt_chain_test_runs`, `prompt_chain_test_results`, `save_prompt_chain()` |
 | `0029_admin_pack_preview.sql` | lets admins read every pack prompt, drafts included |
+| `0032_pack_prompt_model_scores.sql` | `haiku_score`, `sonnet_score` and `test_runs` on `pack_prompts` |
