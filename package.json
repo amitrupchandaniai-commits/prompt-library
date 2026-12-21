@@ -12,6 +12,7 @@
     "seed-gallery": "node --env-file=.env.local scripts/seed-gallery-prompts.mjs",
     "import-gallery-xlsx": "node --env-file=.env.local scripts/import-gallery-from-xlsx.mjs",
     "load-pack": "node --env-file=.env.local scripts/load-pack.mjs",
+    "load-pack-md": "tsx --env-file=.env.local scripts/load-pack.ts",
     "test-pack": "tsx --env-file=.env.local scripts/test-pack.ts",
     "rewrite-gallery": "tsx --env-file=.env.local scripts/rewrite-gallery.ts",
     "package-extension": "node scripts/package-extension.mjs",
