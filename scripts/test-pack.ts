@@ -1,9 +1,10 @@
 // Tries every prompt in a pack on Haiku 5.5 and Sonnet 5.5 with its example
-// input, grades both answers from 0 to 10, and saves the best one to the
-// database named in .env.local. Needs the service role key, so only the admin
-// can run it.
+// input, grades every answer from 0 to 10, and saves the result to the
+// database named in .env.local: each model's lowest score across its runs, the
+// higher of those two as the test score, and the better model's best answer as
+// the example. Needs the service role key, so only the admin can run it.
 //
-// Every score, with the grader's reason and the full answer, is also added to
+// Every run's score, with the grader's reason and the full answer, is also added to
 // packs-private/test-results/<pack-slug>.jsonl. Git ignores that folder: it
 // holds paid pack text and this repository is public.
 //
@@ -15,6 +16,9 @@
 // Options: --budget 3   stop before spending more than this many US dollars
 //          --limit 2    only the first 2 prompts
 //          --redo       also prompts that already have a score
+//          --runs 3     try each prompt 3 times on each model (1 if left out)
+//          --only 16,17,44   only the prompts at these positions in the pack,
+//                            whether or not they already have a score
 //          --skip-described   leave out prompts whose example describes its
 //                             data ("pasted list") instead of giving it
 import { appendFileSync, mkdirSync } from "node:fs"
@@ -27,6 +31,7 @@ import {
   PACK_TEST_BUDGET_USD,
   PACK_TEST_MAX_TOKENS,
   PACK_TEST_MODELS,
+  parsePositions,
   resultLines,
   runPackTests,
   untestableReason,
@@ -49,6 +54,8 @@ async function main() {
       "skip-described": { type: "boolean" },
       budget: { type: "string" },
       limit: { type: "string" },
+      runs: { type: "string" },
+      only: { type: "string" },
     },
   })
   const slug = positionals[0]
@@ -57,6 +64,10 @@ async function main() {
   if (!(budgetUsd > 0)) fail("--budget must be a number of dollars above 0.")
   const limit = opts.limit === undefined ? Infinity : Number(opts.limit)
   if (!(limit >= 1)) fail("--limit must be 1 or more.")
+  const runs = opts.runs === undefined ? 1 : Number(opts.runs)
+  if (!Number.isInteger(runs) || runs < 1 || runs > 10) fail("--runs must be a whole number from 1 to 10.")
+  const only = opts.only === undefined ? null : parsePositions(opts.only)
+  if (opts.only !== undefined && !only) fail("--only must be prompt positions separated by commas, for example --only 16,17,44.")
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.ANTHROPIC_API_KEY) {
     fail("Missing NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY or ANTHROPIC_API_KEY in .env.local")
   }
@@ -68,13 +79,18 @@ async function main() {
 
   const { data, error } = await supabase
     .from("pack_prompts")
-    .select("id, title, purpose, prompt_text, example_input, test_score")
+    .select("id, position, title, purpose, prompt_text, example_input, test_score")
     .eq("pack_id", pack.id)
     .order("section")
     .order("position")
   if (error) fail(`Couldn't read the prompts (has migration 0023 been applied?): ${error.message}`)
 
-  const untested = data.filter((p) => opts.redo || p.test_score === null)
+  const noSuch = (only ?? []).filter((position) => !data.some((p) => p.position === position))
+  if (noSuch.length > 0) fail(`This pack has no prompt at position ${noSuch.join(", ")}.`)
+  // Positions named with --only are tested even if they already have a score.
+  const untested = only
+    ? data.filter((p) => only.includes(p.position))
+    : data.filter((p) => opts.redo || p.test_score === null)
   const broken = untested.filter((p) => untestableReason(p))
   const described = untested.filter((p) => describesMissingData(p.example_input))
   const prompts = untested
@@ -82,9 +98,15 @@ async function main() {
     .slice(0, limit)
 
   console.log(`Database: ${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host}`)
-  console.log(`Pack: ${pack.name}, ${data.length} prompts, ${data.length - untested.length} already scored and skipped`)
-  console.log(`To test: ${prompts.length} on ${PACK_TEST_MODELS.join(" and ")}, graded by ${GRADER_MODEL}`)
-  console.log(`Most it could cost: $${prompts.reduce((sum, p) => sum + maxPromptCostUsd(p), 0).toFixed(2)}. Budget: $${budgetUsd.toFixed(2)}`)
+  console.log(
+    only
+      ? `Pack: ${pack.name}, ${data.length} prompts, only positions ${only.join(", ")}`
+      : `Pack: ${pack.name}, ${data.length} prompts, ${data.length - untested.length} already scored and skipped`
+  )
+  console.log(
+    `To test: ${prompts.length} on ${PACK_TEST_MODELS.join(" and ")}, ${runs === 1 ? "once" : `${runs} times`} each, graded by ${GRADER_MODEL}`
+  )
+  console.log(`Most it could cost: $${prompts.reduce((sum, p) => sum + maxPromptCostUsd(p, runs), 0).toFixed(2)}. Budget: $${budgetUsd.toFixed(2)}`)
   for (const p of broken) console.log(`Can't test "${p.title}": ${untestableReason(p)}`)
   if (described.length > 0) {
     console.log(`\n${described.length} examples describe their data instead of giving it, so expect weak answers:`)
@@ -102,9 +124,11 @@ async function main() {
   appendFileSync(resultsFile, "")
 
   const grader = getAIProvider("anthropic", GRADER_MODEL)
+  const [haiku, sonnet] = PACK_TEST_MODELS
   const summary = await runPackTests({
     prompts,
     budgetUsd,
+    runs,
     runModel: (prompt, testCase, model) =>
       runTestCase({
         // Not filed under a user, so it doesn't use up the admin's own monthly limit.
@@ -117,18 +141,27 @@ async function main() {
         log: (entry) =>
           logAiUsage({ ...entry, feature: entry.feature === "prompt_test" ? "pack_test" : "pack_test_grader" }),
       }),
-    save: async (id, best) => {
+    save: async (id, result) => {
       const { error } = await supabase
         .from("pack_prompts")
-        .update({ example_output: best.output, test_score: best.score, best_model: best.model })
+        .update({
+          example_output: result.output,
+          test_score: result.score,
+          best_model: result.model,
+          haiku_score: result.scores[haiku],
+          sonnet_score: result.scores[sonnet],
+          test_runs: result.runs,
+        })
         .eq("id", id)
-      if (error) throw new Error(`Couldn't save a result, so the run stopped early: ${error.message}`)
+      if (error) {
+        throw new Error(`Couldn't save a result, so the run stopped early (has migration 0032 been applied?): ${error.message}`)
+      }
     },
     onResult: (prompt, outcomes, spentUsd) => {
       appendFileSync(resultsFile, resultLines(prompt, outcomes, new Date().toISOString()))
       console.log(`$${spentUsd.toFixed(3)}  ${prompt.title}`)
-      for (const { model, outcome } of outcomes) {
-        console.log(`  ${model} ${outcome.score ?? "no score"}: ${outcome.reason ?? outcome.error}`)
+      for (const { model, outcome, run } of outcomes) {
+        console.log(`  ${model}${run ? ` run ${run}` : ""} ${outcome.score ?? "no score"}: ${outcome.reason ?? outcome.error}`)
       }
     },
   })

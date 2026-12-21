@@ -39,6 +39,10 @@ Re-running updates prompts by title and adds new ones. It never deletes. Renamin
 
 It shows the plan and the highest possible cost, and spends nothing, until you add `--run`. It won't start a prompt that could take the total over $3 (`--budget` changes this). Already scored prompts are skipped unless you add `--redo`.
 
+`--runs 3` tries each prompt 3 times on each model and grades every run (1 if left out). For each model the script saves its lowest score across the runs (`haiku_score`, `sonnet_score`) and the number of runs (`test_runs`, migration 0032). The test score on the pack page is the higher of those two, and the example answer is the better model's best-scored one. Every run is added to the results file.
+
+`--only 16,17,44` tests just the prompts at those positions in the pack, whether or not they already have a score.
+
 - Example inputs must look like `PRODUCT = wallet; PRICE = $35`, with every variable in the prompt.
 - Give real sample data. An example like "60 pasted bank lines" leaves the model guessing. The script lists these, and `--skip-described` leaves them out.
 - Calls are logged in `ai_usage_log` as `pack_test` and `pack_test_grader`, under no user. They count toward the site-wide daily cap, so users may hit it sooner that day.
